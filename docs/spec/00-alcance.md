@@ -1,0 +1,65 @@
+# 00 — Alcance
+
+## Qué es
+
+Una app de Android para escuchar libros en PDF con voz de narrador, con sentimiento y no como lector robótico. El usuario sube un PDF, elige capítulos y el servidor, que corre en su PC, genera el audio por adelantado. El celular descarga el audio y lo reproduce sin el PC, también con la pantalla bloqueada.
+
+Proyecto de portafolio: debe poder demostrarse en un celular real, sin pagar servicios.
+
+## Qué entra en la primera versión
+
+- Biblioteca de libros con el avance de cada uno.
+- Añadir un libro desde un PDF con texto seleccionable.
+- Limpieza automática del texto: quitar encabezados, pies, números de página y unir renglones cortados.
+- Revisar el texto limpio por capítulos antes de generar audio.
+- Elegir qué capítulos narrar.
+- Narración con una voz de IA ejecutada en el PC. Una sola voz al inicio; la lista de voces queda preparada para añadir más.
+- Descargar el audio al celular y escucharlo sin el PC.
+- Reproductor con pausa, saltos, velocidad, recordar la posición y texto resaltado por párrafo.
+- Audio con la pantalla bloqueada y controles en la notificación.
+- Vinculación del celular con el PC mediante un código, sin cuentas.
+- Tema claro y oscuro.
+- Libros en español.
+
+## Qué no entra
+
+- Cuentas, login y varios usuarios.
+- Resaltado palabra por palabra.
+- PDF escaneados (requieren OCR), imágenes, tablas y pies de foto: se omiten.
+- Filósofo que comenta o conversa sobre el texto.
+- iOS, web y tienda de aplicaciones.
+- Clonar la voz de una persona real sin su permiso.
+- Servicios de pago o con cuota gratuita limitada.
+
+## Decisiones tomadas
+
+| Tema | Decisión |
+|---|---|
+| App | React Native con Expo, compilación propia, nunca Expo Go |
+| Pruebas | Celular real por depuración inalámbrica |
+| Servidor | Node con Fastify, en el PC del desarrollador |
+| Limpieza | Reglas propias, sin IA ni LangChain |
+| Voz | Chatterbox Multilingual en el PC, por probar |
+| Audio | Se genera por adelantado y se guarda; tardar es aceptable |
+| Seguridad de la conexión | Vinculación con código, el servidor solo atiende al celular vinculado |
+
+## Riesgos abiertos
+
+1. **Chatterbox:** ya no se mantiene y el PC no tiene tarjeta NVIDIA. Hay que medir el tiempo por párrafo y la calidad en español antes de la spec de narración.
+2. **Audio en segundo plano:** puede exigir una compilación propia con servicio en primer plano. Se confirma en la spec del reproductor.
+3. **Conexión:** celular y PC deben estar en la misma red para vincular y para generar. La descarga queda guardada en el celular.
+4. **Limpieza:** los libros con diseños complejos pueden salir imperfectos. Por eso existe la revisión del texto.
+
+## Módulos y orden
+
+1. `01-vinculacion`: código y conexión celular-PC.
+2. `02-documentos`: subir el PDF y extraer el texto.
+3. `03-limpieza`: encabezados, páginas y renglones.
+4. `04-narracion`: voz, estilo y audio guardado.
+5. `05-biblioteca`: libros, capítulos y avance.
+6. `06-reproductor`: reproducción, posición y pantalla bloqueada.
+7. `07-interfaz`: pantallas, temas y navegación.
+
+## Pantallas
+
+Biblioteca, añadir libro, revisar texto, reproductor y ajustes.
