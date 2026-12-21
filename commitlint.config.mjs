@@ -1,4 +1,4 @@
-const FORBIDDEN = /\b(vuln\w*|exploit\w*|cve-?\d*|xss|csrf|sqli|sql injection|injection|rce|backdoor|bypass\w*|leak\w*|secret\w*|password\w*|token\w*|credential\w*)\b/i;
+const FORBIDDEN = /\b(vuln\w*|exploit\w*|cve-?\d*|xss|csrf|sqli|sql injection|injection|rce|backdoor|bypass\w*|leak\w*|secret\w*|password\w*|token\w*|credential\w*|vulnerabilidad\w*|vulnerable\w*|inyecci\S+|contrase\S+|secreto\w*|credencial\w*|fuga\w*)\b/i;
 
 export default {
   extends: ["@commitlint/config-conventional"],

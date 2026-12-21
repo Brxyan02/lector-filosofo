@@ -2,6 +2,8 @@ pre-commit:
   jobs:
     - name: branch-guard
       run: sh scripts/guard-branch.sh
+    - name: private-files
+      run: sh scripts/guard-files.sh
     - name: secrets
       run: pnpm exec secretlint --no-glob {staged_files}
     - name: lint

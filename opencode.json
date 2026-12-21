@@ -6,16 +6,6 @@
         "type": "remote",
         "url": "https://mcp.context7.com/mcp"
       },
-      "playwright": {
-        "type": "local",
-        "command": [
-          "/usr/bin/npx",
-          "-y",
-          "@playwright/mcp@latest",
-          "--headless",
-          "--isolated"
-        ]
-      },
       "serena": {
         "type": "local",
         "command": [
@@ -36,6 +26,18 @@
       "graphify": {
         "type": "remote",
         "url": "https://api.graphify.com/mcp"
+      },
+      "mobile": {
+        "type": "local",
+        "command": [
+          "/usr/bin/npx",
+          "-y",
+          "@mobilenext/mobile-mcp@1.0.23"
+        ],
+        "environment": {
+          "MOBILEMCP_DISABLE_TELEMETRY": "1",
+          "ANDROID_HOME": "/home/brxyan02/Android/Sdk"
+        }
       }
     }
   },

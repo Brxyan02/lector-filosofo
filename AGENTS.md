@@ -4,19 +4,24 @@ PDF reader with AI that reads aloud with a narrator voice. Portfolio project, bu
 
 ## Stack
 
-TypeScript (strict) on Node 24, pnpm. Tests with Vitest. UI framework, server and voice provider are not decided yet.
+TypeScript (strict) on Node 24, pnpm. Tests with Vitest. Android app with React Native and Expo using a development build (never Expo Go). Server with Node and Fastify on the developer PC, which generates the audio ahead of time. The voice model is Chatterbox Multilingual, still to be tested.
+
+The app is a library of books: it downloads the audio so it can be played without the PC and with the screen locked, and remembers the position in each book.
+
+Planned layout: `app/` (phone), `servidor/` (bounded contexts under `servidor/src/`), `contratos/` (types shared by both).
 
 ## Commands
 
 - `pnpm check` runs typecheck, lint, tests and secret scan. Run it before saying any task is done.
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm secrets`, `pnpm audit`.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm secrets`, `pnpm files`, `pnpm audit`.
+- Phone: Android wireless debugging with `adb`, SDK in `~/Android/Sdk`. Use the `mobile` MCP to see and drive the app.
 
 ## Method
 
 1. Spec first: every feature has a file in `docs/spec/` with acceptance criteria before code exists.
-2. Domain first: one folder per bounded context in `src/`, each with `dominio/`, `aplicacion/` and `infraestructura/`; `dominio/` never imports infrastructure.
+2. Domain first: one folder per bounded context, each with `dominio/`, `aplicacion/` and `infraestructura/`; `dominio/` never imports infrastructure.
 3. A context never imports another context's internals. Cross-context use goes through its `index.ts`.
-4. Tests come before implementation. A task is finished only when `pnpm check` passes and, for UI, the flow was exercised in the browser with Playwright.
+4. Tests come before implementation. A task is finished only when `pnpm check` passes and, for UI, the flow was exercised on the phone with the `mobile` MCP.
 
 ## Code rules (enforced by the linter, not optional)
 
@@ -30,7 +35,9 @@ TypeScript (strict) on Node 24, pnpm. Tests with Vitest. UI framework, server an
 
 - Never read, print, edit or commit `.env*` files (only `.env.example`, with empty values).
 - Never put credentials, tokens or real user documents in code, tests, fixtures or logs.
-- Commit messages must not describe vulnerabilities, exploits or security details. Say what changed, not why it was dangerous.
+- The repository is public. Commit messages, branch names, pull request titles and descriptions, and file names must not describe or hint at vulnerabilities, exploits or security details, in any language. Say what changed, not why it was dangerous.
+- Whenever a tool, dependency or task creates new kinds of files, update `.gitignore` in the same change, before staging. Books, audio, voice samples, keys and build output are never committed.
+- Read `git status` before every commit and stage only what the task needs.
 
 ## Git workflow
 
@@ -39,4 +46,5 @@ TypeScript (strict) on Node 24, pnpm. Tests with Vitest. UI framework, server an
 - Large change: first `git switch -c feat/<context>-<topic>`.
 - Branch prefixes: `feat/`, `fix/`, `chore/`, `docs/`. Commits follow Conventional Commits, header up to 72 characters.
 - Never use `--no-verify`, never force push, never reset away work without asking.
+- Commit at the end of every finished task, not in one batch at the end.
 - `/ship` is the only path to commit and push: it verifies, reviews security, commits, pushes the current branch and opens a pull request that auto-merges once CI passes. Start each new branch from an updated `origin/main`.
