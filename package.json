@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
-    "secrets": "secretlint --no-glob $(git ls-files)",
+    "secrets": "git ls-files -z | xargs -0 secretlint --no-glob",
     "files": "sh scripts/guard-files.sh",
     "audit": "pnpm audit --audit-level=high",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm secrets && pnpm files",
