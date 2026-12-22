@@ -1,78 +1,59 @@
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-import { Alert, FlatList, Pressable, View } from "react-native";
+import { Stack, useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Alert, FlatList, View } from "react-native";
 import type { ClienteApi } from "@/api";
-import { archivosAudio } from "@/datos/archivos-audio";
-import type { RepositorioBiblioteca, ResumenLibro } from "@/dominio/biblioteca";
-import { crearGestorDescargas } from "@/dominio/descargas";
-import { mensajeError, motivoPdfRechazado } from "@/dominio/importacion";
-import { borrarLibro, sincronizarBiblioteca } from "@/dominio/sincronizacion";
+import { accionAlTocar, construirFilasInicio, type FilaInicio, type LibroInicio, type RepositorioInicio } from "@/dominio/inicio";
+import { mensajeError } from "@/dominio/importacion";
+import type { RutaMenu } from "@/dominio/menu";
+import type { Perfil, RepositorioPerfil } from "@/dominio/perfil";
 import { usarAplicacion } from "@/estado/aplicacion";
+import { crearOperacionesLibro } from "@/estado/operaciones-libro";
 import { Boton, EstadoCargando, EstadoError, EstadoVacio, medidas, Pantalla, Tarjeta, Texto } from "@/ui";
+import { LibroCuadricula, LibroEscuchando } from "@/ui/libros";
 import { usarEstiloLista } from "@/ui/lista";
+import { BotonMenu, MenuLateral } from "@/ui/menu-lateral";
 
-function textoAvance({ avance, ordenCapituloAvance }: ResumenLibro) {
-  return avance === null || ordenCapituloAvance === null ? "Sin avance guardado"
-    : `Capítulo ${(ordenCapituloAvance + 1).toString()}, párrafo ${(avance.parrafo + 1).toString()}, segundo ${Math.floor(avance.segundo).toString()}`;
+type AplicacionLista = Extract<ReturnType<typeof usarAplicacion>, { estado: "lista" }>;
+
+interface PropsBiblioteca {
+  inicio: RepositorioInicio;
+  perfil: RepositorioPerfil;
+  biblioteca: AplicacionLista["biblioteca"];
+  api: ClienteApi | null;
 }
 
-function TarjetaLibro({ resumen, ocupado, vinculado, alBorrar }: {
-  resumen: ResumenLibro; ocupado: boolean; vinculado: boolean; alBorrar: () => void;
-}) {
-  const router = useRouter();
-  const { libro, incluidos, narrados } = resumen;
-  const estado = `${narrados.toString()} de ${incluidos.toString()} capítulos narrados`;
-  const avance = textoAvance(resumen);
-  return (
-    <Tarjeta>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Escuchar ${libro.titulo}. ${estado}. ${avance}.`}
-        style={{ minHeight: medidas.zonaTactil, gap: 4 }} onPress={() => {
-          router.push({ pathname: "/reproductor/[libroId]", params: { libroId: libro.id } });
-        }}>
-        <Texto variante="titulo">{libro.titulo}</Texto>
-        <Texto>{estado}</Texto>
-        <Texto variante="secundario">{avance}</Texto>
-      </Pressable>
-      {libro.estado === "procesando" && <Texto variante="secundario">El PC está preparando el texto. Actualiza la biblioteca en unos minutos.</Texto>}
-      {libro.estado === "con-error" && <Texto variante="error">{motivoPdfRechazado(libro.motivoError)}</Texto>}
-      {(libro.estado === "por-revisar" || libro.estado === "listo") && (
-        <Boton etiqueta="Revisar texto y audio" accesibilidad={`Revisar texto y audio de ${libro.titulo}`} variante="secundario"
-          alPulsar={() => { router.push({ pathname: "/revisar/[libroId]", params: { libroId: libro.id } }); }} />
-      )}
-      {vinculado && <Boton etiqueta="Borrar libro" accesibilidad={`Borrar ${libro.titulo}`} variante="peligro"
-        deshabilitado={ocupado} alPulsar={alBorrar} />}
-    </Tarjeta>
-  );
-}
-
-function LibrosLocales({ biblioteca, api }: { biblioteca: RepositorioBiblioteca; api: ClienteApi | null }) {
+function Biblioteca({ inicio, perfil, biblioteca, api }: PropsBiblioteca) {
   const router = useRouter();
   const estilo = usarEstiloLista();
-  const [resumenes, cambiarResumenes] = useState<ResumenLibro[] | null>(null);
+  const operaciones = useMemo(() => api === null ? null : crearOperacionesLibro(api, biblioteca), [api, biblioteca]);
+  const [items, cambiarItems] = useState<LibroInicio[] | null>(null);
+  const [datosPerfil, cambiarPerfil] = useState<Perfil | null>(null);
   const [error, cambiarError] = useState<string | null>(null);
   const [actualizando, cambiarActualizando] = useState(false);
   const [borrando, cambiarBorrando] = useState(false);
+  const [menuAbierto, cambiarMenuAbierto] = useState(false);
   const foco = useRef<AbortController | null>(null);
   const trabajo = useRef<AbortSignal | null>(null);
   const borrado = useRef(false);
-  const hayOperacion = () => trabajo.current !== null || borrado.current;
+  const filas = useMemo(() => construirFilasInicio(items ?? []), [items]);
 
   const actualizar = useCallback(async (signal: AbortSignal) => {
     if (trabajo.current === signal || borrado.current) return;
     trabajo.current = signal;
-    cambiarActualizando(api !== null);
+    cambiarActualizando(operaciones !== null);
     cambiarError(null);
     const vigente = () => !signal.aborted;
     try {
-      const locales = await biblioteca.listarResumenes();
+      cambiarPerfil(await perfil.obtenerPerfil());
+      const locales = await inicio.listarInicio();
       if (!vigente()) return;
-      cambiarResumenes(locales);
-      if (api === null) return;
+      cambiarItems(locales);
+      if (operaciones === null) return;
       try {
-        await sincronizarBiblioteca(api, biblioteca, signal);
+        await operaciones.sincronizar(signal);
       } finally {
-        const nuevos = await biblioteca.listarResumenes();
-        if (vigente()) cambiarResumenes(nuevos);
+        const nuevos = await inicio.listarInicio();
+        if (vigente()) cambiarItems(nuevos);
       }
     } catch (fallo) {
       if (vigente()) cambiarError(mensajeError(fallo, "No se pudo actualizar la biblioteca. Comprueba el servidor e inténtalo de nuevo."));
@@ -80,7 +61,7 @@ function LibrosLocales({ biblioteca, api }: { biblioteca: RepositorioBiblioteca;
       if (trabajo.current === signal) trabajo.current = null;
       if (vigente()) cambiarActualizando(false);
     }
-  }, [api, biblioteca]);
+  }, [inicio, perfil, operaciones]);
 
   useFocusEffect(useCallback(() => {
     const control = new AbortController();
@@ -93,55 +74,96 @@ function LibrosLocales({ biblioteca, api }: { biblioteca: RepositorioBiblioteca;
     if (foco.current !== null) void actualizar(foco.current.signal);
   };
 
-  const confirmar = (resumen: ResumenLibro) => {
-    if (api === null || hayOperacion()) return;
-    Alert.alert("¿Borrar el libro?", `Se borrará «${resumen.libro.titulo}» del teléfono y del servidor, incluidas sus descargas. Perderás el avance.`,
+  const abrir = (item: LibroInicio) => {
+    const accion = accionAlTocar(item.libro);
+    if (accion.tipo === "aviso") {
+      Alert.alert(item.libro.titulo, accion.mensaje);
+      return;
+    }
+    router.push({ pathname: "/reproductor/[libroId]", params: { libroId: item.libro.id } });
+  };
+
+  const confirmarBorrado = (item: LibroInicio) => {
+    if (operaciones === null || trabajo.current !== null || borrado.current) return;
+    Alert.alert("¿Borrar el libro?", `Se borrará «${item.libro.titulo}» del teléfono y del servidor, incluidas sus descargas. Perderás el avance.`,
       [{ text: "Cancelar", style: "cancel" }, { text: "Borrar libro", style: "destructive", onPress: () => {
-        if (hayOperacion()) return;
+        if (borrado.current) return;
         borrado.current = true;
         cambiarBorrando(true);
         cambiarError(null);
-        void borrarLibro(api, biblioteca, crearGestorDescargas(api, archivosAudio, biblioteca), resumen.libro.id)
-          .then(async () => { cambiarResumenes(await biblioteca.listarResumenes()); })
+        void operaciones.borrar(item.libro.id)
+          .then(async () => { cambiarItems(await inicio.listarInicio()); })
           .catch((fallo: unknown) => { cambiarError(mensajeError(fallo, "No se pudo borrar el libro. Comprueba el servidor e inténtalo de nuevo.")); })
           .finally(() => { borrado.current = false; cambiarBorrando(false); });
       } }]);
   };
 
+  const mostrarOpciones = (item: LibroInicio) => {
+    const botones = [
+      { text: item.favorito ? "Quitar de favoritos" : "Marcar como favorito", onPress: () => {
+        void inicio.marcarFavorito(item.libro.id, !item.favorito)
+          .then(async () => { cambiarItems(await inicio.listarInicio()); })
+          .catch(() => { cambiarError("No se pudo guardar el favorito. Inténtalo de nuevo."); });
+      } },
+      ...(operaciones === null ? [] : [{ text: "Borrar libro", style: "destructive" as const, onPress: () => { confirmarBorrado(item); } }]),
+      { text: "Cancelar", style: "cancel" as const },
+    ];
+    Alert.alert(item.libro.titulo, undefined, botones);
+  };
+
+  const elegirRuta = (ruta: RutaMenu) => {
+    cambiarMenuAbierto(false);
+    if (ruta !== "/") router.push(ruta);
+  };
+
+  const renderizar = ({ item: fila }: { item: FilaInicio }) => {
+    if (fila.tipo === "seccion") return <Texto variante="titulo">{fila.titulo}</Texto>;
+    if (fila.tipo === "escuchando") return <LibroEscuchando item={fila.item} alAbrir={abrir} alOpciones={mostrarOpciones} />;
+    const [primero, segundo] = fila.items;
+    return (
+      <View style={{ flexDirection: "row", gap: medidas.espacio }}>
+        <LibroCuadricula item={primero} alAbrir={abrir} alOpciones={mostrarOpciones} />
+        {segundo === null ? <View style={{ flex: 1 }} /> : <LibroCuadricula item={segundo} alAbrir={abrir} alOpciones={mostrarOpciones} />}
+      </View>
+    );
+  };
+
   return (
-    <FlatList {...estilo} data={resumenes ?? []} keyExtractor={({ libro }) => libro.id}
-      refreshing={actualizando} onRefresh={reintentar}
-      ListHeaderComponent={(
-        <View style={{ gap: medidas.espacio }}>
-          {api === null ? (
-            <Tarjeta>
-              <Texto variante="titulo">Dispositivo no vinculado</Texto>
-              <Texto>Vincula el dispositivo con tu PC para añadir libros y generar narraciones.</Texto>
-              <Boton etiqueta="Ir a Ajustes" alPulsar={() => { router.push("/ajustes"); }} />
-            </Tarjeta>
-          ) : (
-            <>
-              <Boton etiqueta="Añadir libro" alPulsar={() => { router.push("/anadir"); }} />
-              <Boton etiqueta="Ajustes" variante="secundario" alPulsar={() => { router.push("/ajustes"); }} />
-            </>
+    <>
+      <Stack.Screen options={{ headerLeft: () => <BotonMenu alPulsar={() => { cambiarMenuAbierto(true); }} /> }} />
+      <FlatList {...estilo} data={filas} keyExtractor={(fila) => fila.clave} renderItem={renderizar}
+        refreshing={actualizando} onRefresh={reintentar}
+        ListHeaderComponent={(
+          <View style={{ gap: medidas.espacio }}>
+            {api === null && (
+              <Tarjeta>
+                <Texto variante="titulo">Dispositivo no vinculado</Texto>
+                <Texto>Vincula el dispositivo con tu PC para añadir libros y escucharlos.</Texto>
+                <Boton etiqueta="Ir a Ajustes" alPulsar={() => { router.push("/ajustes"); }} />
+              </Tarjeta>
+            )}
+            {error !== null && <EstadoError mensaje={error} reintentar={reintentar} />}
+            {borrando && <EstadoCargando mensaje="Borrando libro…" />}
+          </View>
+        )}
+        ListEmptyComponent={items === null && error === null ? <EstadoCargando mensaje="Cargando biblioteca…" />
+          : actualizando ? <EstadoCargando mensaje="Buscando libros en el servidor…" />
+          : items === null ? undefined : (
+            <View style={{ gap: medidas.espacio }}>
+              <EstadoVacio titulo="Aún no hay libros" mensaje={api === null
+                ? "Vincula tu PC en Ajustes para añadir el primer PDF." : "Añade tu primer PDF para empezar."} />
+              {api !== null && <Boton etiqueta="Añadir libro" alPulsar={() => { router.push("/anadir"); }} />}
+            </View>
           )}
-          {error !== null && <EstadoError mensaje={error} reintentar={reintentar} />}
-          {borrando && <EstadoCargando mensaje="Borrando libro…" />}
-        </View>
-      )}
-      ListEmptyComponent={resumenes === null && error === null ? <EstadoCargando mensaje="Cargando biblioteca…" />
-        : actualizando ? <EstadoCargando mensaje="Buscando libros en el servidor…" />
-        : resumenes === null ? undefined : <EstadoVacio titulo="Aún no hay libros" mensaje={api === null
-          ? "Vincula tu PC en Ajustes para añadir el primer PDF." : "Añade tu primer PDF para empezar."} />}
-      renderItem={({ item }) => <TarjetaLibro resumen={item} vinculado={api !== null} ocupado={actualizando || borrando}
-        alBorrar={() => { confirmar(item); }} />}
-    />
+      />
+      <MenuLateral abierto={menuAbierto} perfil={datosPerfil} alCerrar={() => { cambiarMenuAbierto(false); }} alElegir={elegirRuta} />
+    </>
   );
 }
 
-export default function Biblioteca() {
+export default function Inicio() {
   const aplicacion = usarAplicacion();
   if (aplicacion.estado === "cargando") return <Pantalla><EstadoCargando mensaje="Abriendo biblioteca…" /></Pantalla>;
   if (aplicacion.estado === "error") return <Pantalla><EstadoError mensaje="No se pudo abrir la biblioteca." reintentar={aplicacion.reintentar} /></Pantalla>;
-  return <LibrosLocales biblioteca={aplicacion.biblioteca} api={aplicacion.api} />;
+  return <Biblioteca inicio={aplicacion.inicio} perfil={aplicacion.perfil} biblioteca={aplicacion.biblioteca} api={aplicacion.api} />;
 }

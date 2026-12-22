@@ -34,14 +34,13 @@ const mensajes = new Map([
   ["RED_NO_DISPONIBLE", "Comprueba que el servidor esté encendido y conectado a la misma red, e inténtalo de nuevo."],
   ["red-no-permitida", "Conecta el teléfono y el PC a la misma red local e inténtalo de nuevo."],
   ["TIEMPO_AGOTADO", "El servidor tardó demasiado. Inténtalo de nuevo."],
-  ["REVISION_PENDIENTE", "El PC sigue procesando el PDF. Vuelve a Biblioteca y actualiza la lista en unos minutos."],
+  ["PROCESAMIENTO_PENDIENTE", "El PC sigue procesando el PDF. Vuelve a Biblioteca y actualiza la lista en unos minutos."],
   ["RESPUESTA_INVALIDA", "El servidor no respondió como se esperaba. Comprueba que la app y el servidor estén actualizados."],
   ["no-encontrado", "El elemento ya no está en el servidor. Vuelve a abrir la Biblioteca para actualizarla."],
   ["sin-audio", "El audio aún no está disponible. Espera a que termine la narración."],
   ["sin-voz", "Esa voz ya no está disponible. Actualiza la lista y elige otra."],
-  ["omitido", "Incluye el capítulo antes de narrarlo."],
-  ["sin-texto", "No se puede narrar un capítulo sin texto."],
-  ["trabajo-finalizado", "Este trabajo ya terminó. Actualiza la revisión para ver el resultado."],
+  ["foto-no-admitida", "Elige una imagen JPG, PNG o WebP."],
+  ["foto-demasiado-grande", "La imagen supera los 15 MB. Elige una más pequeña."],
   ["ERROR_ESCRITURA", "No se pudo guardar el audio. Comprueba el espacio libre e inténtalo de nuevo."],
   ["PDF_ILEGIBLE", "No se pudo leer el archivo. Guarda una copia en Descargas del teléfono y vuelve a seleccionarla."],
 ]);
@@ -94,7 +93,7 @@ function errorCancelacion(signal?: AbortSignal): Error {
   return signal?.reason instanceof Error ? signal.reason : new Error("Se canceló la espera.");
 }
 
-export async function esperarRevision(
+export async function esperarProcesamiento(
   api: Pick<ClienteApi, "obtenerLibro">, libroId: string,
   { signal, intervaloMs = 1_500, limiteMs = 180_000 }: OpcionesSondeo = {},
 ): Promise<Libro> {
@@ -119,7 +118,7 @@ export async function esperarRevision(
     }
     signal?.addEventListener("abort", alAbortar, { once: true });
     temporizador = setTimeout(() => {
-      rechazar(new ErrorApi("REVISION_PENDIENTE", mensajes.get("REVISION_PENDIENTE") ?? "Consulta el libro en Biblioteca."));
+      rechazar(new ErrorApi("PROCESAMIENTO_PENDIENTE", mensajes.get("PROCESAMIENTO_PENDIENTE") ?? "Consulta el libro en Biblioteca."));
       cancelar();
     }, limiteMs);
   });
@@ -129,4 +128,11 @@ export async function esperarRevision(
     clearTimeout(temporizador);
     if (alAbortar !== undefined) signal?.removeEventListener("abort", alAbortar);
   }
+}
+
+export type ResultadoImportacion = { tipo: "listo" } | { tipo: "rechazado"; mensaje: string };
+
+export function resultadoImportacion(libro: Libro): ResultadoImportacion {
+  if (libro.estado === "con-error") return { tipo: "rechazado", mensaje: motivoPdfRechazado(libro.motivoError) };
+  return { tipo: "listo" };
 }
