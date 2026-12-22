@@ -1,7 +1,7 @@
 import type { PlanLectura } from "@lector/contratos";
 import { describe, expect, it } from "vitest";
 import {
-  construirLineaDeTiempo, describirTiempo, formatearTiempo, hayBloquesPendientes, posicionDeToque, inicioDeParrafo, posicionGlobal, segmentosDeBarra, ubicar, ubicarAvance, ubicarEnBloque,
+  construirLineaDeTiempo, describirTiempo, formatearTiempo, hayBloquesPendientes, posicionDeToque, tramosContinuos, duracionEstimada, inicioDeParrafo, posicionGlobal, segmentosDeBarra, ubicar, ubicarAvance, ubicarEnBloque,
 } from "../src/dominio/linea-de-tiempo";
 import { bloque, planDeEjemplo } from "./plan-ejemplo";
 
@@ -78,6 +78,17 @@ describe("línea de tiempo", () => {
       { inicio: 200, fin: 250, clase: "sin-generar", estimado: true },
     ]);
     expect(segmentosDeBarra(linea, 0).map(({ clase }) => clase)).toEqual(["listo", "listo", "generando", "sin-generar"]);
+  });
+
+  it("fusiona los tramos contiguos del mismo estado en líneas continuas", () => {
+    const linea = construirLineaDeTiempo(planDeEjemplo());
+    expect(tramosContinuos(segmentosDeBarra(linea, 75))).toEqual([
+      { inicio: 0, fin: 75, clase: "reproducido" },
+      { inicio: 75, fin: 100, clase: "listo" },
+    ]);
+    expect(tramosContinuos(segmentosDeBarra(linea, 0))).toEqual([{ inicio: 0, fin: 100, clase: "listo" }]);
+    expect(tramosContinuos([])).toEqual([]);
+    expect(duracionEstimada(linea)).toBe(true);
   });
 
   it("detecta si quedan bloques sin generar", () => {

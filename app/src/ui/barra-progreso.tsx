@@ -1,11 +1,19 @@
 import { useMemo, useRef, useState } from "react";
 import { PanResponder, View, type LayoutChangeEvent } from "react-native";
-import { describirTiempo, formatearTiempo, posicionDeToque, segmentosDeBarra, type ClaseDeTramo, type LineaDeTiempo } from "@/dominio/linea-de-tiempo";
+import {
+  describirTiempo, duracionEstimada, formatearTiempo, posicionDeToque, segmentosDeBarra, tramosContinuos, type LineaDeTiempo,
+} from "@/dominio/linea-de-tiempo";
 import { Texto } from "./componentes";
 import { usarTema } from "./tema";
 
-const alto = 14;
+const altoReposo = 4;
+const altoArrastre = 8;
+const altoCorte = 16;
+const anchoCorte = 2;
+const diametro = 16;
 const zonaTactil = 48;
+const opacidadBase = "59";
+const opacidadListo = "73";
 
 export function BarraDeProgreso({ linea, posicion, alSaltar }: {
   linea: LineaDeTiempo;
@@ -18,7 +26,7 @@ export function BarraDeProgreso({ linea, posicion, alSaltar }: {
   const referencia = useRef({ ancho: 0, total: 0, izquierda: 0, alSaltar });
   referencia.current = { ...referencia.current, ancho, total: linea.duracionTotal, alSaltar };
   const mostrada = arrastre ?? posicion;
-  const segmentos = useMemo(() => segmentosDeBarra(linea, mostrada), [linea, mostrada]);
+  const tramos = useMemo(() => tramosContinuos(segmentosDeBarra(linea, mostrada)), [linea, mostrada]);
   const gestos = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
@@ -39,15 +47,13 @@ export function BarraDeProgreso({ linea, posicion, alSaltar }: {
     onPanResponderTerminate: () => { cambiarArrastre(null); },
   }), []);
   const total = linea.duracionTotal;
-  const estilos: Record<ClaseDeTramo, object> = {
-    reproducido: { backgroundColor: colores.primario },
-    listo: { backgroundColor: colores.secundario },
-    generando: { backgroundColor: colores.seleccionado, borderWidth: 1, borderColor: colores.primario },
-    "sin-generar": { backgroundColor: colores.superficie, borderWidth: 1, borderStyle: "dashed", borderColor: colores.borde },
-  };
+  const arrastrando = arrastre !== null;
+  const alto = arrastrando ? altoArrastre : altoReposo;
+  const estimada = duracionEstimada(linea);
   const porcentaje = (segundo: number) => `${(total === 0 ? 0 : (segundo / total) * 100).toString()}%` as const;
+  const centro = (zonaTactil - alto) / 2;
   return (
-    <View style={{ gap: 4 }}>
+    <View style={{ gap: 0 }}>
       <View
         {...gestos.panHandlers}
         onLayout={(evento: LayoutChangeEvent) => { cambiarAncho(evento.nativeEvent.layout.width); }}
@@ -61,28 +67,38 @@ export function BarraDeProgreso({ linea, posicion, alSaltar }: {
         }}
         style={{ height: zonaTactil, justifyContent: "center" }}
       >
-        <View style={{ height: alto, borderRadius: alto / 2, overflow: "hidden" }}>
-          {segmentos.map((segmento) => (
+        <View pointerEvents="none" style={{
+          position: "absolute", left: 0, right: 0, top: centro, height: alto, borderRadius: alto / 2,
+          overflow: "hidden", backgroundColor: colores.borde + opacidadBase,
+        }}>
+          {tramos.map((tramo) => (
             <View
-              key={`${segmento.inicio.toString()}-${segmento.clase}`}
-              style={[{
-                position: "absolute", top: 0, bottom: 0, left: porcentaje(segmento.inicio), width: porcentaje(segmento.fin - segmento.inicio),
-              }, estilos[segmento.clase]]}
+              key={`${tramo.clase}-${tramo.inicio.toString()}`}
+              style={{
+                position: "absolute", top: 0, bottom: 0, left: porcentaje(tramo.inicio), width: porcentaje(tramo.fin - tramo.inicio),
+                backgroundColor: tramo.clase === "reproducido" ? colores.primario : colores.primario + opacidadListo,
+              }}
             />
           ))}
-          {linea.cortes.map((corte) => (
-            <View key={`corte-${corte.toString()}`} style={{
-              position: "absolute", top: 0, bottom: 0, left: porcentaje(corte), width: 3, marginLeft: -1.5, backgroundColor: colores.fondo,
-            }} />
-          ))}
         </View>
-        <View pointerEvents="none" style={{
-          position: "absolute", left: porcentaje(mostrada), marginLeft: -8, width: 16, height: 16, borderRadius: 8, backgroundColor: colores.texto,
-        }} />
+        {linea.cortes.map((corte) => (
+          <View key={`corte-${corte.toString()}`} pointerEvents="none" style={{
+            position: "absolute", left: porcentaje(corte), marginLeft: -anchoCorte / 2, width: anchoCorte, height: altoCorte,
+            top: (zonaTactil - altoCorte) / 2, backgroundColor: colores.fondo,
+          }} />
+        ))}
+        {arrastrando && (
+          <View pointerEvents="none" style={{
+            position: "absolute", left: porcentaje(mostrada), marginLeft: -diametro / 2, top: (zonaTactil - diametro) / 2,
+            width: diametro, height: diametro, borderRadius: diametro / 2, backgroundColor: colores.primario,
+          }} />
+        )}
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }} importantForAccessibility="no-hide-descendants">
-        <Texto variante="secundario" style={{ fontVariant: ["tabular-nums"] }}>{formatearTiempo(mostrada)}</Texto>
-        <Texto variante="secundario" style={{ fontVariant: ["tabular-nums"] }}>{formatearTiempo(total)}</Texto>
+        <Texto variante="secundario" style={{ fontSize: 13, fontVariant: ["tabular-nums"] }}>{formatearTiempo(mostrada)}</Texto>
+        <Texto variante="secundario" style={{ fontSize: 13, fontVariant: ["tabular-nums"] }}>
+          {`${estimada ? "~" : ""}${formatearTiempo(total)}`}
+        </Texto>
       </View>
     </View>
   );
