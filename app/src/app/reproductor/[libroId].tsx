@@ -8,6 +8,7 @@ import { crearGestorDescargasBloques } from "@/dominio/descargas-bloques";
 import { crearReproductor, type Reproductor, type Velocidad } from "@/dominio/reproductor";
 import { identificador } from "@/dominio/validacion";
 import { usarAplicacion } from "@/estado/aplicacion";
+import { usarPortada } from "@/estado/portadas";
 import { usarCargaEnFoco } from "@/estado/carga-en-foco";
 import { EstadoCargando, EstadoError, EstadoVacio, Pantalla } from "@/ui";
 import { ReproductorEnPantalla } from "@/ui/reproductor";
@@ -26,11 +27,17 @@ function SesionDeEscucha({ lectura, velocidad, aplicacion }: {
   velocidad: Velocidad;
   aplicacion: AplicacionLista;
 }) {
-  const { biblioteca, bloques, api, preferenciasReproduccion } = aplicacion;
+  const { biblioteca, bloques, api, preferenciasReproduccion, inicio, perfil } = aplicacion;
+  const portadaUri = usarPortada(lectura.libro.id);
   const [reproductor, cambiarReproductor] = useState<Reproductor | null>(null);
   useEffect(() => {
     const gestor = crearGestorDescargasBloques({ api, archivos: archivosBloques, repositorio: bloques });
+    let sesionActual: Reproductor | null = null;
     const sesion = crearReproductor({
+      registro: {
+        registrarTiempoEscuchado: (segundos) => perfil.registrarTiempoEscuchado(segundos),
+        marcarLibroTerminado: (libroId) => inicio.marcarLibroTerminado(libroId),
+      },
       libro: { id: lectura.libro.id, titulo: lectura.libro.titulo },
       plan: lectura.plan,
       partes: lectura.partes,
@@ -52,15 +59,22 @@ function SesionDeEscucha({ lectura, velocidad, aplicacion }: {
       informarEscucha: async (libroId, solicitud) => {
         if (api !== null) await api.informarEscucha(libroId, solicitud);
       },
-      guardarAvance: (avance) => biblioteca.guardarAvance(avance),
+      guardarAvance: async (avance) => {
+        await biblioteca.guardarAvance(avance);
+        const vista = sesionActual?.leer();
+        if (vista !== undefined && vista.duracionTotal > 0) {
+          await inicio.registrarEscucha(lectura.libro.id, Math.min(1, Math.max(0, vista.posicion / vista.duracionTotal)));
+        }
+      },
       guardarVelocidad: (ritmo) => preferenciasReproduccion.guardarVelocidad(ritmo),
     });
+    sesionActual = sesion;
     cambiarReproductor(sesion);
     void gestor.reconciliar(lectura.libro.id).then(() => sesion.abrir());
     return () => { sesion.cerrar(); };
-  }, [lectura, velocidad, api, biblioteca, bloques, preferenciasReproduccion]);
+  }, [lectura, velocidad, api, biblioteca, bloques, preferenciasReproduccion, inicio, perfil]);
   if (reproductor === null) return <Pantalla><EstadoCargando mensaje="Preparando el reproductor…" /></Pantalla>;
-  return <ReproductorEnPantalla titulo={lectura.libro.titulo} portadaUri={null} reproductor={reproductor} />;
+  return <ReproductorEnPantalla titulo={lectura.libro.titulo} portadaUri={portadaUri} reproductor={reproductor} />;
 }
 
 function LibroEnReproduccion({ libroId, aplicacion }: { libroId: string; aplicacion: AplicacionLista }) {

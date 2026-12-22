@@ -19,13 +19,14 @@ interface PropsBiblioteca {
   inicio: RepositorioInicio;
   perfil: RepositorioPerfil;
   biblioteca: AplicacionLista["biblioteca"];
+  bloques: AplicacionLista["bloques"];
   api: ClienteApi | null;
 }
 
-function Biblioteca({ inicio, perfil, biblioteca, api }: PropsBiblioteca) {
+function Biblioteca({ inicio, perfil, biblioteca, bloques, api }: PropsBiblioteca) {
   const router = useRouter();
   const estilo = usarEstiloLista();
-  const operaciones = useMemo(() => api === null ? null : crearOperacionesLibro(api, biblioteca), [api, biblioteca]);
+  const operaciones = useMemo(() => api === null ? null : crearOperacionesLibro(api, biblioteca, bloques), [api, biblioteca, bloques]);
   const [items, cambiarItems] = useState<LibroInicio[] | null>(null);
   const [datosPerfil, cambiarPerfil] = useState<Perfil | null>(null);
   const [error, cambiarError] = useState<string | null>(null);
@@ -165,5 +166,5 @@ export default function Inicio() {
   const aplicacion = usarAplicacion();
   if (aplicacion.estado === "cargando") return <Pantalla><EstadoCargando mensaje="Abriendo biblioteca…" /></Pantalla>;
   if (aplicacion.estado === "error") return <Pantalla><EstadoError mensaje="No se pudo abrir la biblioteca." reintentar={aplicacion.reintentar} /></Pantalla>;
-  return <Biblioteca inicio={aplicacion.inicio} perfil={aplicacion.perfil} biblioteca={aplicacion.biblioteca} api={aplicacion.api} />;
+  return <Biblioteca inicio={aplicacion.inicio} perfil={aplicacion.perfil} biblioteca={aplicacion.biblioteca} bloques={aplicacion.bloques} api={aplicacion.api} />;
 }
