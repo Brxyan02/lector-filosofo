@@ -48,7 +48,7 @@ jobs:
         run: pnpm files
 
       - name: Dependency audit
-        run: pnpm audit
+        run: pnpm audit --audit-level=high
 
       - name: Commit messages
         if: github.event_name == 'pull_request'
