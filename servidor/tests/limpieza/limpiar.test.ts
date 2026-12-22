@@ -226,4 +226,99 @@ describe("limpieza", () => {
     expect(limpio).toContain("La estación 180 recibió el mensaje 39");
     expect(limpio).not.toContain("lectulandia");
   }, 10_000);
+
+  it.each([
+    "PRÓLOGO A LA PRIMERA EDICIÓN", "Prefacio de la autora", "Nota al texto", "Nota del traductor a esta edición",
+    "Introducción a la obra", "Agradecimientos del editor",
+  ])("omite una sección cuyo título empieza por %s", (titulo) => {
+    const capitulos = limpiar([
+      linea("Capítulo 1", 70, 1, 20),
+      linea("La historia sigue su curso.", 100),
+      linea(titulo, 160, 1, 20),
+      linea("Contenido de la sección.", 200),
+    ], 1);
+    expect(capitulos).toHaveLength(2);
+    expect(capitulos.at(1)).toMatchObject({ incluido: false });
+  });
+
+  it("no toma por sección omitida una frase del cuerpo que empieza por una palabra de sección", () => {
+    const capitulos = limpiar([
+      linea("Capítulo 1", 70),
+      linea("Escribí esto con calma y luego", 100),
+      linea("Notas que dejé sobre la mesa ayer.", 114),
+      linea("Después salí.", 128),
+    ], 1);
+    expect(capitulos).toHaveLength(1);
+    expect(capitulos.at(0)?.parrafos.join(" ")).toContain("Notas que dejé");
+  });
+
+  it("omite el título de autor que sigue a un prólogo hasta la primera parte", () => {
+    const capitulos = limpiar([
+      linea("Nota al texto", 68, 1, 20),
+      linea("Texto previo de la edición ficticia.", 107),
+      linea("Prólogo a la primera edición", 68, 2, 20),
+      linea("Presentación inventada del libro.", 107, 2),
+      linea("A. B. CASTRO", 68, 3, 20),
+      linea("Fecha y lugar de la presentación.", 107, 3),
+      linea("Primera parte", 68, 4, 20),
+      linea("La historia comienza aquí con calma.", 107, 4),
+    ], 4);
+    expect(capitulos.map(({ titulo, incluido }) => [titulo, incluido])).toEqual([
+      ["Nota al texto", false], ["Prólogo a la primera edición", false], ["Primera parte", true],
+    ]);
+    expect(capitulos.at(1)?.parrafos.join(" ")).toContain("A. B. CASTRO");
+  });
+
+  it("no toma abreviaturas de interlocutor como capítulos", () => {
+    const lineas = [
+      linea("PRIMERA PARTE", 68, 1, 20),
+      linea("Empieza la entrevista con una pregunta larga y clara.", 107),
+      linea("H. T.:", 125),
+      linea("Respuesta inventada de un entrevistado ficticio.", 143),
+      linea("P.:", 161),
+      linea("Otra pregunta inventada para la conversación.", 179),
+      linea("R.:", 197),
+      linea("Una respuesta más, también inventada, sin título.", 215),
+    ];
+    const capitulos = limpiar(lineas, 1);
+    expect(capitulos.map(({ titulo }) => titulo)).toEqual(["PRIMERA PARTE"]);
+    expect(capitulos.at(0)?.parrafos.join(" ")).toContain("H. T.: Respuesta");
+  });
+
+  it("exige que un título en mayúsculas esté aislado o tenga letra mayor", () => {
+    const capitulos = limpiar([
+      linea("Capítulo 1", 60),
+      linea("La noche cayó sobre el valle.", 96),
+      linea("ATENCIÓN AL RUIDO", 108),
+      linea("Nadie respondió desde la torre.", 120),
+    ], 1);
+    expect(capitulos).toHaveLength(1);
+  });
+
+  it("separa párrafos por renglón final corto aunque no haya espacio vertical", () => {
+    const largo = "Una frase de relleno que ocupa casi todo el ancho de la línea completa";
+    const resultado = limpiar([
+      linea(largo, 100),
+      linea(largo, 118),
+      linea(`${largo}.`, 136),
+      linea("Fin del párrafo.", 154),
+      linea(`Nuevo párrafo ${largo}`, 172),
+      linea(largo, 190),
+      linea(`${largo}.`, 208),
+      linea("Cierre corto.", 226),
+    ], 1);
+    expect(resultado.flatMap(({ parrafos }) => parrafos)).toHaveLength(2);
+  });
+
+  it("parte un párrafo gigante en frases agrupadas sin cortar a mitad de frase", () => {
+    const frase = "El viento recorría el pasillo vacío mientras la lámpara temblaba.";
+    const lineas = Array.from({ length: 140 }, (_, indice) => linea(frase, 60 + indice * 18));
+    const parrafos = limpiar(lineas, 1).flatMap(({ parrafos: grupo }) => grupo);
+    expect(parrafos.length).toBeGreaterThan(8);
+    for (const parrafo of parrafos) {
+      expect(parrafo.length).toBeLessThanOrEqual(800);
+      expect(parrafo.endsWith(".")).toBe(true);
+    }
+    expect(parrafos.join(" ")).toBe(Array.from({ length: 140 }, () => frase).join(" "));
+  });
 });

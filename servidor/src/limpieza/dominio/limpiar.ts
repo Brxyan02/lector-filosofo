@@ -1,5 +1,5 @@
 import { filtrarLineas, tamanoDelCuerpo, type LineaCruda, type LineaPreparada } from "./lineas.ts";
-import { formarParrafos, interlineadoDelCuerpo } from "./parrafos.ts";
+import { anchoDelCuerpo, formarParrafos, interlineadoDelCuerpo } from "./parrafos.ts";
 
 export interface CapituloLimpio {
   titulo: string;
@@ -13,6 +13,7 @@ type ClaseDeTitulo = "omision" | "principal" | "visual" | "epilogo";
 interface Seccion {
   titulo: string | null;
   clase: ClaseDeTitulo | null;
+  encabezado: LineaPreparada | null;
   lineas: LineaPreparada[];
 }
 
@@ -23,34 +24,61 @@ const SECCIONES_OMITIDAS = new Set([
   "sobre el autor", "sobre la autora",
 ]);
 const NOTA_EDITORIAL = /^notas? (?:del|de la) (?:editor|editora|traductor|traductora)$/u;
-const TITULO_NUMERADO = /^(?:capitulo|parte) (?:\p{Nd}+|[ivxlcdm]+)(?=$|[\s.:\-–—])/u;
+const PREFIJO_OMITIDO = /^(?:prologo|prefacio|introduccion|notas?|agradecimientos?|dedicatoria|indice|creditos|bibliografia|apendices?|sobre el autor|sobre la autora)(?=$|[\s:.,–—-])/u;
+const ORDINAL = "primera|segunda|tercera|cuarta|quinta|sexta|septima|octava|novena|decima|ultima";
+const TITULO_NUMERADO = new RegExp(`^(?:(?:capitulo|parte|libro) (?:\\p{Nd}+|[ivxlcdm]+)|(?:${ORDINAL}|unica) parte|libro (?:${ORDINAL}|primero|segundo|tercero|cuarto|quinto|unico))(?=$|[\\s.:\\-–—])`, "u");
 const ROMANO = /^[IVXLCDM]+[.)]?$/u;
+const INICIALES = /^(?:\p{Lu}\.\s?)+:?$/u;
 const META_CARACTERES = 15_000;
+const MINIMO_CAPITULO = 600;
+const MAXIMO_PREFIJO = 80;
 
 function normalizarTitulo(texto: string): string {
   return texto.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
-function clasificarTitulo(linea: LineaPreparada, cuerpo: number): ClaseDeTitulo | null {
+function hayEspacio(distancia: number | undefined, cuerpo: number): boolean {
+  return distancia === undefined || distancia < 0 || distancia >= cuerpo * 1.5;
+}
+
+function estaAislada(lineas: readonly LineaPreparada[], indice: number, cuerpo: number): boolean {
+  const linea = lineas.at(indice);
+  if (linea === undefined) return false;
+  const anterior = indice === 0 ? undefined : lineas.at(indice - 1);
+  const siguiente = lineas.at(indice + 1);
+  const antes = anterior?.pagina !== linea.pagina ? undefined : linea.y - anterior.y;
+  const despues = siguiente?.pagina !== linea.pagina ? undefined : siguiente.y - linea.y;
+  return hayEspacio(antes, cuerpo) && hayEspacio(despues, cuerpo);
+}
+
+function esTituloDeSeccion(nombre: string): boolean {
+  return SECCIONES_OMITIDAS.has(nombre) || NOTA_EDITORIAL.test(nombre) || /^apendice [a-z0-9]+$/u.test(nombre);
+}
+
+function clasificarTitulo(lineas: readonly LineaPreparada[], indice: number, cuerpo: number): ClaseDeTitulo | null {
+  const linea = lineas.at(indice);
+  if (linea === undefined) return null;
   const { texto, tamano } = linea;
   if (texto.length > 120 || /(?:\.{2,}|…) ?\p{Nd}+$/u.test(texto)) return null;
   const normalizado = normalizarTitulo(texto);
   const nombre = normalizado.split(/[:.–—-]/u, 1)[0]?.trim() ?? "";
-  if (SECCIONES_OMITIDAS.has(nombre) || NOTA_EDITORIAL.test(nombre) || /^apendice [a-z0-9]+$/u.test(nombre)) return "omision";
+  const destacada = tamano >= cuerpo * 1.2 || estaAislada(lineas, indice, cuerpo);
+  if (esTituloDeSeccion(nombre)) return "omision";
+  if (texto.length <= MAXIMO_PREFIJO && destacada && !/[,;:]$/u.test(texto) && PREFIJO_OMITIDO.test(normalizado)) return "omision";
   if (nombre === "epilogo") return "epilogo";
   if (TITULO_NUMERADO.test(normalizado) || ROMANO.test(texto)) return "principal";
-  if (texto.length > 80 || /[.!?;]$/u.test(texto)) return null;
+  if (texto.length > 80 || /[.!?;:]$/u.test(texto) || INICIALES.test(texto)) return null;
   if (tamano >= cuerpo * 1.2) return "visual";
-  if (texto.length <= 60 && /\p{Lu}/u.test(texto) && !/\p{Ll}/u.test(texto)) return "visual";
+  if (texto.length <= 60 && /\p{Lu}/u.test(texto) && !/\p{Ll}/u.test(texto) && estaAislada(lineas, indice, cuerpo)) return "visual";
   return null;
 }
 
 function separarSecciones(lineas: LineaPreparada[], cuerpo: number): Seccion[] {
   const resultado: Seccion[] = [];
-  let seccion: Seccion = { titulo: null, clase: null, lineas: [] };
-  let encabezado: LineaPreparada | undefined;
-  for (const linea of lineas) {
-    const clase = clasificarTitulo(linea, cuerpo);
+  let seccion: Seccion = { titulo: null, clase: null, encabezado: null, lineas: [] };
+  lineas.forEach((linea, indice) => {
+    const clase = clasificarTitulo(lineas, indice, cuerpo);
+    const encabezado = seccion.encabezado;
     if (clase === null) seccion.lineas.push(linea);
     else if (clase === "visual" && seccion.clase === "principal" && seccion.titulo !== null &&
       seccion.lineas.length === 0 && encabezado?.pagina === linea.pagina && linea.y - encabezado.y <= cuerpo * 4) {
@@ -58,11 +86,32 @@ function separarSecciones(lineas: LineaPreparada[], cuerpo: number): Seccion[] {
     }
     else {
       if (seccion.lineas.length > 0) resultado.push(seccion);
-      seccion = { titulo: linea.texto, clase, lineas: [] };
-      encabezado = linea;
+      seccion = { titulo: linea.texto, clase, encabezado: linea, lineas: [] };
     }
-  }
+  });
   if (seccion.lineas.length > 0) resultado.push(seccion);
+  return resultado;
+}
+
+function longitudDe(seccion: Seccion): number {
+  return seccion.lineas.reduce((total, { texto }) => total + texto.length + 1, 0);
+}
+
+function esDiminuta(seccion: Seccion): boolean {
+  return seccion.titulo !== null && (seccion.clase === "visual" || seccion.clase === null) && longitudDe(seccion) < MINIMO_CAPITULO;
+}
+
+function lineasConTitulo(seccion: Seccion): LineaPreparada[] {
+  return seccion.encabezado === null ? seccion.lineas : [seccion.encabezado, ...seccion.lineas];
+}
+
+function fusionarDiminutas(secciones: Seccion[]): Seccion[] {
+  const resultado: Seccion[] = [];
+  for (const seccion of secciones) {
+    const anterior = resultado.at(-1);
+    if (esDiminuta(seccion) && anterior?.clase === "omision") anterior.lineas.push(...lineasConTitulo(seccion));
+    else resultado.push(seccion);
+  }
   return resultado;
 }
 
@@ -90,11 +139,13 @@ export function limpiar(crudas: readonly LineaCruda[], totalPaginas: number): Ca
   const lineas = filtrarLineas(crudas, totalPaginas);
   const cuerpo = tamanoDelCuerpo(lineas);
   const interlineado = interlineadoDelCuerpo(lineas, cuerpo);
-  const secciones = separarSecciones(lineas, cuerpo);
-  const inicio = secciones.findIndex(({ clase }, indice) => clase === "principal" ||
-    (clase === "visual" && !(indice === 0 && secciones.at(1)?.clase === "omision")));
+  const secciones = fusionarDiminutas(separarSecciones(lineas, cuerpo));
+  const ancho = anchoDelCuerpo(lineas);
+  const inicio = secciones.findIndex((seccion, indice) => seccion.clase === "principal" ||
+    (seccion.clase === "visual" && !(esDiminuta(seccion) && secciones.at(indice + 1)?.clase === "omision") &&
+      !(indice === 0 && secciones.at(1)?.clase === "omision")));
   return secciones.flatMap((seccion, indice) => {
-    const parrafos = formarParrafos(seccion.lineas, interlineado);
+    const parrafos = formarParrafos(seccion.lineas, interlineado, ancho);
     if (seccion.titulo === null && inicio < 0) return dividirPorLongitud(parrafos);
     const motivoOmitido = seccion.clase === "omision" ? "Sección fuera del contenido principal"
       : seccion.clase !== "epilogo" && inicio >= 0 && indice < inicio ? "Antes del primer capítulo de contenido" : null;
