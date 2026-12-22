@@ -8,6 +8,13 @@
     "android": "expo run:android",
     "typecheck": "tsc --noEmit"
   },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": ["expo-audio"]
+      }
+    }
+  },
   "dependencies": {
     "@lector/contratos": "workspace:*",
     "expo": "~58.1.4",
