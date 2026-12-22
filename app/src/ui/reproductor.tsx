@@ -1,10 +1,10 @@
-import { memo, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { FlatList, Image, Pressable, ScrollView, View } from "react-native";
+import { memo, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ActivityIndicator, FlatList, Image, Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { describirTiempo } from "@/dominio/linea-de-tiempo";
 import { tiemposDeApagado, velocidades, type EstadoReproductor, type Reproductor } from "@/dominio/reproductor";
 import { BarraDeProgreso } from "./barra-progreso";
-import { Boton, EstadoError, Texto } from "./componentes";
+import { Boton, BotonIcono, EstadoCargando, EstadoError, Icono, Tarjeta, Texto, type NombreIcono } from "./componentes";
 import { medidas } from "./paletas";
 import { usarTema } from "./tema";
 
@@ -19,22 +19,34 @@ function velocidadFormateada(velocidad: number) {
 
 function Portada({ titulo, uri }: { titulo: string; uri: string | null }) {
   const { colores } = usarTema();
-  const tamano = 72;
+  const { width } = useWindowDimensions();
+  const ancho = Math.min(width * 0.6, 280);
+  const medida = { width: ancho, height: ancho * 1.4, borderRadius: medidas.radio };
   if (uri !== null) {
-    return <Image source={{ uri }} accessibilityIgnoresInvertColors accessible={false} style={{ width: tamano, height: tamano * 1.4, borderRadius: 8 }} />;
+    return <Image source={{ uri }} accessibilityIgnoresInvertColors accessible={false} style={[medida, { alignSelf: "center" }]} />;
   }
   return (
-    <View accessible={false} style={{
-      width: tamano, height: tamano * 1.4, borderRadius: 8, padding: 6, justifyContent: "center",
-      backgroundColor: colores.seleccionado, borderWidth: 1, borderColor: colores.borde,
-    }}>
-      <Texto numberOfLines={4} style={{ fontSize: 11, fontWeight: "700", textAlign: "center" }}>{titulo}</Texto>
+    <View accessible={false} style={[medida, { alignSelf: "center", padding: 16, justifyContent: "center", backgroundColor: colores.seleccionado }]}>
+      <Texto numberOfLines={6} style={{ fontSize: 20, fontWeight: "700", textAlign: "center" }}>{titulo}</Texto>
     </View>
   );
 }
 
-const ListaDeParrafos = memo(function ListaDeParrafos({ parrafos, activo, alSaltar }: {
+function Cabecera({ titulo, portadaUri, parte }: { titulo: string; portadaUri: string | null; parte: string }) {
+  return (
+    <View style={{ gap: medidas.espacio, paddingBottom: medidas.espacio }}>
+      <Portada titulo={titulo} uri={portadaUri} />
+      <View style={{ gap: 4, alignItems: "center" }}>
+        <Texto variante="titulo" numberOfLines={2} style={{ textAlign: "center" }}>{titulo}</Texto>
+        {parte !== "" && <Texto variante="secundario" numberOfLines={2} style={{ textAlign: "center" }}>{parte}</Texto>}
+      </View>
+    </View>
+  );
+}
+
+const ListaDeParrafos = memo(function ListaDeParrafos({ parrafos, activo, alSaltar, cabecera }: {
   parrafos: readonly string[];
+  cabecera: ReactNode;
   activo: number | null;
   alSaltar: (indice: number) => Promise<void>;
 }) {
@@ -58,7 +70,7 @@ const ListaDeParrafos = memo(function ListaDeParrafos({ parrafos, activo, alSalt
       extraData={activo}
       keyExtractor={(_texto, indice) => indice.toString()}
       style={{ flex: 1 }}
-      contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 12, gap: 3 }}
+      contentContainerStyle={{ paddingHorizontal: medidas.margen, paddingTop: medidas.espacio, paddingBottom: 12, gap: separacion }}
       initialNumToRender={12}
       windowSize={9}
       onScrollToIndexFailed={({ averageItemLength, index }) => {
@@ -70,7 +82,8 @@ const ListaDeParrafos = memo(function ListaDeParrafos({ parrafos, activo, alSalt
           lista.current?.scrollToIndex({ index, viewPosition: 0.22 });
         }, 100);
       }}
-      ListEmptyComponent={<Texto variante="secundario" style={{ padding: 12 }}>El texto de esta parte no está disponible en el teléfono.</Texto>}
+      ListHeaderComponent={<>{cabecera}</>}
+      ListEmptyComponent={<Tarjeta><Texto variante="secundario">El texto de esta parte no está disponible en el teléfono.</Texto></Tarjeta>}
       renderItem={({ item, index }) => {
         const seleccionado = index === activo;
         return (
@@ -79,12 +92,11 @@ const ListaDeParrafos = memo(function ListaDeParrafos({ parrafos, activo, alSalt
             accessibilityState={{ selected: seleccionado }}
             accessibilityHint="Salta al comienzo del párrafo"
             onPress={() => { void alSaltar(index); }}
-            android_ripple={{ color: colores.borde }}
+            android_ripple={{ color: colores.texto + "20" }}
             style={{
               minHeight: medidas.zonaTactil, justifyContent: "center", borderRadius: medidas.radio,
-              paddingVertical: 8, paddingHorizontal: 11, borderLeftWidth: 3,
-              borderLeftColor: seleccionado ? colores.primario : colores.fondo,
-              backgroundColor: seleccionado ? colores.seleccionado : colores.fondo,
+              paddingVertical: 12, paddingHorizontal: 16,
+              backgroundColor: seleccionado ? colores.seleccionado : colores.superficie,
             }}
           >
             <Texto style={{ fontSize: 17, lineHeight: 28 }}>{item}</Texto>
@@ -100,48 +112,108 @@ function EstadoDeEspera({ estado }: { estado: EstadoReproductor }) {
   const mensaje = estado.estado === "generando"
     ? `Generando el audio de este tramo (unos ${duracion} de lectura). Empezará solo cuando esté listo.`
     : "Descargando el audio de este tramo. Empezará solo cuando termine.";
-  return <Texto accessibilityLiveRegion="polite" variante="secundario">{mensaje}</Texto>;
+  return <EstadoCargando mensaje={mensaje} />;
+}
+
+function Chip({ icono, etiqueta, accesibilidad, alPulsar, deshabilitado = false }: {
+  icono?: NombreIcono; etiqueta?: string; accesibilidad: string; alPulsar: () => void; deshabilitado?: boolean;
+}) {
+  const { colores } = usarTema();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accesibilidad}
+      accessibilityState={{ disabled: deshabilitado }}
+      disabled={deshabilitado}
+      onPress={alPulsar}
+      android_ripple={{ color: colores.texto + "20" }}
+      style={{
+        minHeight: medidas.zonaTactil, minWidth: medidas.zonaTactil, borderRadius: medidas.pildora, overflow: "hidden",
+        paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6,
+        backgroundColor: colores.seleccionado, opacity: deshabilitado ? 0.5 : 1,
+      }}
+    >
+      {icono !== undefined && <Icono nombre={icono} tamano={20} />}
+      {etiqueta !== undefined && <Texto style={{ fontWeight: "600", fontSize: 15 }}>{etiqueta}</Texto>}
+    </Pressable>
+  );
+}
+
+function BotonSalto({ icono, numero, etiqueta, alPulsar }: { icono: NombreIcono; numero: string; etiqueta: string; alPulsar: () => void }) {
+  const { colores } = usarTema();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={etiqueta}
+      onPress={alPulsar}
+      android_ripple={{ color: colores.texto + "20" }}
+      style={{ width: medidas.zonaTactil, height: medidas.zonaTactil, borderRadius: medidas.pildora, overflow: "hidden", alignItems: "center", justifyContent: "center" }}
+    >
+      <Icono nombre={icono} tamano={34} />
+      <Texto accessible={false} style={{ position: "absolute", fontSize: 10, fontWeight: "700", marginTop: 2 }}>{numero}</Texto>
+    </Pressable>
+  );
+}
+
+function BotonReproducir({ sonando, ocupado, alPulsar }: { sonando: boolean; ocupado: boolean; alPulsar: () => void }) {
+  const { colores } = usarTema();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={sonando ? "Pausar" : "Reproducir"}
+      accessibilityState={{ disabled: ocupado, busy: ocupado }}
+      disabled={ocupado}
+      onPress={alPulsar}
+      android_ripple={{ color: colores.sobrePrimario + "30" }}
+      style={{ width: 72, height: 72, borderRadius: medidas.pildora, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: colores.primario }}
+    >
+      {ocupado
+        ? <ActivityIndicator accessible={false} color={colores.sobrePrimario} />
+        : <Icono nombre={sonando ? "pause" : "play-arrow"} tamano={40} color={colores.sobrePrimario} />}
+    </Pressable>
+  );
 }
 
 function Controles({ estado, reproductor, elegirOpcion }: {
   estado: EstadoReproductor; reproductor: Reproductor; elegirOpcion: (opcion: Opcion) => void;
 }) {
   const sonando = estado.estado === "reproduciendo" || (estado.quiereReproducir && (estado.estado === "generando" || estado.estado === "descargando"));
-  const etiqueta = sonando ? "Pausar" : "Reproducir";
   const indice = estado.parte?.indice ?? 0;
   const ocupado = estado.estado === "cargando";
+  const apagado = estado.minutosDeApagado;
   return (
     <>
       <View style={fila}>
-        <Boton etiqueta="−15 s" accesibilidad="Retroceder quince segundos" variante="secundario" alPulsar={() => { void reproductor.saltarSegundos(-15); }} />
-        <Boton etiqueta="Párr. ‹" accesibilidad="Párrafo anterior" variante="secundario" alPulsar={() => { void reproductor.saltarParrafo(-1); }} />
-        <Boton etiqueta={etiqueta} deshabilitado={ocupado} alPulsar={() => { void reproductor.alternar(); }} />
-        <Boton etiqueta="Párr. ›" accesibilidad="Párrafo siguiente" variante="secundario" alPulsar={() => { void reproductor.saltarParrafo(1); }} />
-        <Boton etiqueta="+30 s" accesibilidad="Avanzar treinta segundos" variante="secundario" alPulsar={() => { void reproductor.saltarSegundos(30); }} />
+        <BotonIcono icono="skip-previous" etiqueta="Parte anterior" deshabilitado={indice <= 0} alPulsar={() => { void reproductor.saltarParte(-1); }} />
+        <BotonSalto icono="replay" numero="15" etiqueta="Retroceder quince segundos" alPulsar={() => { void reproductor.saltarSegundos(-15); }} />
+        <BotonReproducir sonando={sonando} ocupado={ocupado} alPulsar={() => { void reproductor.alternar(); }} />
+        <BotonSalto icono="refresh" numero="30" etiqueta="Avanzar treinta segundos" alPulsar={() => { void reproductor.saltarSegundos(30); }} />
+        <BotonIcono icono="skip-next" etiqueta="Parte siguiente" deshabilitado={indice >= estado.linea.partes.length - 1}
+          alPulsar={() => { void reproductor.saltarParte(1); }} />
       </View>
       <View style={fila}>
-        <Boton etiqueta="Parte ant." accesibilidad="Parte anterior" variante="secundario" deshabilitado={indice <= 0}
-          alPulsar={() => { void reproductor.saltarParte(-1); }} />
-        <Boton etiqueta="Parte sig." accesibilidad="Parte siguiente" variante="secundario" deshabilitado={indice >= estado.linea.partes.length - 1}
-          alPulsar={() => { void reproductor.saltarParte(1); }} />
-        <Boton etiqueta={velocidadFormateada(estado.velocidad)} accesibilidad={`Velocidad: ${velocidadFormateada(estado.velocidad)}`}
-          variante="secundario" alPulsar={() => { elegirOpcion("velocidad"); }} />
-        <Boton etiqueta={estado.minutosDeApagado === null ? "Apagado" : `${estado.minutosDeApagado.toString()} min`}
-          accesibilidad={estado.minutosDeApagado === null ? "Contador de apagado, desactivado" : `Contador de apagado: ${estado.minutosDeApagado.toString()} minutos`}
-          variante="secundario" alPulsar={() => { elegirOpcion("apagado"); }} />
+        <Chip etiqueta={velocidadFormateada(estado.velocidad)} accesibilidad={`Velocidad: ${velocidadFormateada(estado.velocidad)}`}
+          alPulsar={() => { elegirOpcion("velocidad"); }} />
+        <Chip icono="bedtime" etiqueta={apagado === null ? undefined : `${apagado.toString()} min`}
+          accesibilidad={apagado === null ? "Temporizador de apagado, desactivado" : `Temporizador de apagado: ${apagado.toString()} minutos`}
+          alPulsar={() => { elegirOpcion("apagado"); }} />
+        <Chip icono="keyboard-arrow-up" accesibilidad="Párrafo anterior" alPulsar={() => { void reproductor.saltarParrafo(-1); }} />
+        <Chip icono="keyboard-arrow-down" accesibilidad="Párrafo siguiente" alPulsar={() => { void reproductor.saltarParrafo(1); }} />
+        <Chip icono="format-list-bulleted" accesibilidad={`Elegir parte. Parte actual: ${estado.parte?.titulo ?? "ninguna"}`}
+          deshabilitado={estado.linea.partes.length === 0} alPulsar={() => { elegirOpcion("partes"); }} />
       </View>
     </>
   );
 }
 
 const nombresDeOpciones = new Map<Opcion, string>([
-  ["partes", "Elegir parte"], ["velocidad", "Velocidad de reproducción"], ["apagado", "Contador de apagado"],
+  ["partes", "Elegir parte"], ["velocidad", "Velocidad de reproducción"], ["apagado", "Temporizador de apagado"],
 ]);
 
 function OpcionesDeEscucha({ opcion, estado, reproductor, cerrar }: {
   opcion: Opcion; estado: EstadoReproductor; reproductor: Reproductor; cerrar: () => void;
 }) {
-  const contenido = { padding: 12, gap: separacion };
+  const contenido = { padding: medidas.margen, gap: separacion };
   const elegir = (resultado: Promise<void>) => { void resultado; cerrar(); };
   if (opcion === "partes") return (
     <FlatList
@@ -181,39 +253,36 @@ export function ReproductorEnPantalla({ titulo, portadaUri, reproductor }: {
     return () => { clearTimeout(tiempo); };
   }, [apagarEn, reproductor]);
   const espera = estado.estado === "generando" || estado.estado === "descargando";
+  const cerrar = () => { elegirOpcion(null); };
   return (
-    <View style={{ flex: 1, paddingBottom: bottom, paddingLeft: left, paddingRight: right, backgroundColor: colores.fondo }}>
-      {opcion !== null ? (
-        <>
-          <View style={{ padding: 12, gap: separacion }}>
-            <Texto variante="titulo">{nombresDeOpciones.get(opcion)}</Texto>
-            <Boton etiqueta="Volver a la lectura" variante="secundario" alPulsar={() => { elegirOpcion(null); }} />
-          </View>
-          <OpcionesDeEscucha {...{ opcion, estado, reproductor }} cerrar={() => { elegirOpcion(null); }} />
-        </>
-      ) : (
-        <>
-          <View style={{ flexDirection: "row", padding: 12, gap: 12, alignItems: "center" }}>
-            <Portada titulo={titulo} uri={portadaUri} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Texto variante="titulo" numberOfLines={2}>{titulo}</Texto>
-              <Texto variante="secundario" numberOfLines={2}>{estado.parte?.titulo ?? ""}</Texto>
-              <Boton etiqueta="Partes" accesibilidad={`Elegir parte. Parte actual: ${estado.parte?.titulo ?? "ninguna"}`}
-                variante="secundario" deshabilitado={estado.linea.partes.length === 0} alPulsar={() => { elegirOpcion("partes"); }} />
-            </View>
-          </View>
-          <ListaDeParrafos key={estado.parte?.capituloId ?? "ninguna"} parrafos={estado.parrafos} activo={estado.parrafoActivo}
-            alSaltar={reproductor.irAParrafo} />
-          <ScrollView style={{ flexGrow: 0, maxHeight: "50%", borderTopWidth: 1, borderColor: colores.borde, backgroundColor: colores.superficie }}
-            contentContainerStyle={{ padding: 12, gap: separacion }}>
-            <BarraDeProgreso linea={estado.linea} posicion={estado.posicion} alSaltar={(segundo) => { void reproductor.saltarA(segundo); }} />
-            {estado.aviso !== null && <Texto accessibilityLiveRegion="polite">{estado.aviso}</Texto>}
-            {estado.error !== null && <EstadoError mensaje={estado.error} reintentar={() => { void reproductor.reintentar(); }} />}
-            {espera && <EstadoDeEspera estado={estado} />}
-            <Controles {...{ estado, reproductor, elegirOpcion }} />
-          </ScrollView>
-        </>
-      )}
+    <View style={{ flex: 1, paddingLeft: left, paddingRight: right, backgroundColor: colores.fondo }}>
+      <ListaDeParrafos key={estado.parte?.capituloId ?? "ninguna"} parrafos={estado.parrafos} activo={estado.parrafoActivo}
+        alSaltar={reproductor.irAParrafo}
+        cabecera={<Cabecera titulo={titulo} portadaUri={portadaUri} parte={estado.parte?.titulo ?? ""} />} />
+      <ScrollView style={{ flexGrow: 0, maxHeight: "55%", backgroundColor: colores.superficie, borderTopLeftRadius: medidas.radio, borderTopRightRadius: medidas.radio }}
+        contentContainerStyle={{ paddingHorizontal: medidas.margen, paddingTop: 8, paddingBottom: 12 + bottom, gap: separacion }}>
+        {estado.aviso !== null && <Texto accessibilityLiveRegion="polite">{estado.aviso}</Texto>}
+        {estado.error !== null && <EstadoError mensaje={estado.error} reintentar={() => { void reproductor.reintentar(); }} />}
+        {espera && <EstadoDeEspera estado={estado} />}
+        <BarraDeProgreso linea={estado.linea} posicion={estado.posicion} alSaltar={(segundo) => { void reproductor.saltarA(segundo); }} />
+        <Controles {...{ estado, reproductor, elegirOpcion }} />
+      </ScrollView>
+      <Modal visible={opcion !== null} transparent animationType="slide" onRequestClose={cerrar}>
+        <Pressable accessibilityLabel="Cerrar" accessibilityRole="button" onPress={cerrar} style={{ flex: 1, backgroundColor: "#00000066" }} />
+        <View style={{
+          maxHeight: "70%", backgroundColor: colores.superficie, borderTopLeftRadius: medidas.radio, borderTopRightRadius: medidas.radio,
+          paddingBottom: bottom,
+        }}>
+          {opcion !== null && (
+            <>
+              <View style={{ padding: medidas.margen, paddingBottom: 0 }}>
+                <Texto variante="titulo">{nombresDeOpciones.get(opcion)}</Texto>
+              </View>
+              <OpcionesDeEscucha {...{ opcion, estado, reproductor, cerrar }} />
+            </>
+          )}
+        </View>
+      </Modal>
     </View>
   );
 }
