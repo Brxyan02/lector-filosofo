@@ -1,7 +1,7 @@
 import { capitulo, libro } from "@lector/contratos";
 import { openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
 import { z } from "zod";
-import { avance, capituloLocal, descarga, type RepositorioBiblioteca } from "../dominio/biblioteca";
+import { avance, capituloLocal, descarga, prepararDescarga, trabajoLocal, type RepositorioBiblioteca } from "../dominio/biblioteca";
 import { direccionServidor, type RepositorioPreferencias } from "../dominio/conexion";
 import { velocidades, type RepositorioPreferenciasReproduccion } from "../dominio/reproductor";
 import { preferenciaTema } from "../dominio/tema";
@@ -12,7 +12,11 @@ const filaCapitulo = capitulo.extend({
   incluido: z.union([z.literal(0), z.literal(1)]),
   parrafos: z.string(),
   estadoNarracion: capituloLocal.shape.estadoNarracion,
-}).transform((fila) => capituloLocal.parse({ ...fila, incluido: fila.incluido === 1, parrafos: JSON.parse(fila.parrafos) as unknown }));
+  trabajo: z.string().nullable(),
+}).transform((fila) => capituloLocal.parse({
+  ...fila, incluido: fila.incluido === 1, parrafos: JSON.parse(fila.parrafos) as unknown,
+  trabajo: fila.trabajo === null ? undefined : JSON.parse(fila.trabajo) as unknown,
+}));
 
 const filaDescarga = z.object({
   narracionId: identificador,
@@ -63,13 +67,41 @@ export function crearRepositorioSqlite(base: SQLiteDatabase): RepositorioBibliot
     },
     async guardarCapitulo(valor) {
       const dato = capituloLocal.parse(valor);
-      const resultado = await base.runAsync(`INSERT INTO capitulos (id, libroId, orden, titulo, incluido, motivoOmitido, parrafos, estadoNarracion)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      const resultado = await base.runAsync(`INSERT INTO capitulos (id, libroId, orden, titulo, incluido, motivoOmitido, parrafos, estadoNarracion, trabajo)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET orden = excluded.orden, titulo = excluded.titulo, incluido = excluded.incluido,
-          motivoOmitido = excluded.motivoOmitido, parrafos = excluded.parrafos, estadoNarracion = excluded.estadoNarracion
+          motivoOmitido = excluded.motivoOmitido, parrafos = excluded.parrafos, estadoNarracion = excluded.estadoNarracion, trabajo = excluded.trabajo
         WHERE capitulos.libroId = excluded.libroId`, dato.id, dato.libroId, dato.orden, dato.titulo, dato.incluido ? 1 : 0,
-      dato.motivoOmitido, JSON.stringify(dato.parrafos), dato.estadoNarracion);
+      dato.motivoOmitido, JSON.stringify(dato.parrafos), dato.estadoNarracion, dato.trabajo === undefined ? null : JSON.stringify(dato.trabajo));
       if (resultado.changes === 0) throw new Error("El capítulo debe pertenecer a un libro de la biblioteca.");
+    },
+    async guardarMetadatosCapitulo(valor) {
+      const dato = capituloLocal.parse({ ...valor, estadoNarracion: null });
+      const resultado = await base.runAsync(`INSERT INTO capitulos (id, libroId, orden, titulo, incluido, motivoOmitido, parrafos)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET orden = excluded.orden, titulo = excluded.titulo, incluido = excluded.incluido,
+          motivoOmitido = excluded.motivoOmitido, parrafos = excluded.parrafos
+        WHERE capitulos.libroId = excluded.libroId`, dato.id, dato.libroId, dato.orden, dato.titulo, dato.incluido ? 1 : 0,
+      dato.motivoOmitido, JSON.stringify(dato.parrafos));
+      if (resultado.changes === 0) throw new Error("El capítulo debe pertenecer a un libro de la biblioteca.");
+    },
+    async guardarTrabajo(valor) {
+      const trabajo = trabajoLocal.parse(valor);
+      const pendiente = prepararDescarga(trabajo);
+      if (pendiente !== null) {
+        await base.withExclusiveTransactionAsync(async (transaccion) => {
+          const resultado = await transaccion.runAsync("UPDATE capitulos SET estadoNarracion = ?, trabajo = ? WHERE id = ?",
+            trabajo.estado, JSON.stringify(trabajo), trabajo.capituloId);
+          if (resultado.changes === 0) throw new Error("El capítulo de la narración no existe.");
+          await transaccion.runAsync(`INSERT INTO descargas (narracionId, capituloId, archivoLocal, bytes, estado, audio) VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(narracionId) DO NOTHING`,
+          pendiente.narracionId, pendiente.capituloId, null, pendiente.bytes, pendiente.estado, JSON.stringify(pendiente.audio));
+        });
+      } else {
+        const resultado = await base.runAsync("UPDATE capitulos SET estadoNarracion = ?, trabajo = ? WHERE id = ?",
+          trabajo.estado, JSON.stringify(trabajo), trabajo.capituloId);
+        if (resultado.changes === 0) throw new Error("El capítulo de la narración no existe.");
+      }
     },
     listarCapitulos: async (id) => filaCapitulo.array().parse(await base.getAllAsync("SELECT * FROM capitulos WHERE libroId = ? ORDER BY orden, id", id)),
     obtenerCapitulo: async (id) => filaCapitulo.nullable().parse(await base.getFirstAsync("SELECT * FROM capitulos WHERE id = ?", id)),

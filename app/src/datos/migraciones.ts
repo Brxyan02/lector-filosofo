@@ -57,6 +57,10 @@ const migraciones = [
     `,
   },
   {
+    numero: 3,
+    sql: "ALTER TABLE capitulos ADD COLUMN trabajo TEXT;",
+  },
+  {
     numero: 100,
     sql: "ALTER TABLE preferencias ADD COLUMN velocidad REAL NOT NULL DEFAULT 1 CHECK (velocidad IN (0.75, 1, 1.25, 1.5, 2));",
   },

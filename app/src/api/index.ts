@@ -175,8 +175,16 @@ export function crearClienteApi(opciones: OpcionesClienteApi) {
       cabeceras.set("Authorization", `Bearer ${credencial}`);
     }
     const control = new AbortController();
+    const signal = solicitud.signal;
+    if (signal?.aborted) throw new ErrorApi("SOLICITUD_CANCELADA", "Se canceló la solicitud.");
     let temporizador: ReturnType<typeof setTimeout> | undefined;
+    let cancelar: (() => void) | undefined;
     const limite = new Promise<never>((_, rechazar) => {
+      cancelar = () => {
+        rechazar(new ErrorApi("SOLICITUD_CANCELADA", "Se canceló la solicitud."));
+        control.abort();
+      };
+      signal?.addEventListener("abort", cancelar, { once: true });
       temporizador = setTimeout(() => {
         rechazar(new ErrorApi("TIEMPO_AGOTADO", "El servidor tardó demasiado. Inténtalo de nuevo."));
         control.abort();
@@ -198,10 +206,12 @@ export function crearClienteApi(opciones: OpcionesClienteApi) {
       })()]);
     } catch (error) {
       control.abort();
+      if (signal?.aborted) throw new ErrorApi("SOLICITUD_CANCELADA", "Se canceló la solicitud.");
       if (error instanceof ErrorApi) throw error;
       throw new ErrorApi("RED_NO_DISPONIBLE", "No se pudo conectar. Revisa la dirección y la red del servidor.");
     } finally {
       clearTimeout(temporizador);
+      if (cancelar !== undefined) signal?.removeEventListener("abort", cancelar);
     }
   }
 
@@ -214,7 +224,7 @@ export function crearClienteApi(opciones: OpcionesClienteApi) {
     vincular: async (solicitud: SolicitudVinculacion) => enviar("/vinculacion",
       cuerpoJson("POST", entrada(solicitudVinculacion, solicitud)), json(respuestaVinculacionValidada), { publica: true }),
     listarLibros: () => enviar("/libros", {}, json(listaLibros)),
-    obtenerLibro: async (libroId: string) => enviar(`/libros/${id(libroId)}`, {}, json(libro)),
+    obtenerLibro: async (libroId: string, signal?: AbortSignal) => enviar(`/libros/${id(libroId)}`, { signal }, json(libro)),
     async crearLibro(nombre: string, datos: ArrayBuffer) {
       const pdf = nuevoPdf.safeParse({ nombre, datos });
       if (!pdf.success) throw new ErrorApi("PDF_INVALIDO", "Selecciona un PDF válido de hasta 50 MB.");
@@ -227,10 +237,14 @@ export function crearClienteApi(opciones: OpcionesClienteApi) {
     listarCapitulos: async (libroId: string) => enviar(`/libros/${id(libroId)}/capitulos`, {}, json(listaCapitulos)),
     actualizarCapitulo: async (capituloId: string, cambios: ActualizacionCapitulo) => enviar(`/capitulos/${id(capituloId)}`,
       cuerpoJson("PATCH", entrada(actualizacionCapitulo, cambios)), json(capitulo)),
+    establecerInclusion: async (capituloId: string, cambios: ActualizacionCapitulo) => enviar(`/capitulos/${id(capituloId)}`,
+      cuerpoJson("PATCH", entrada(actualizacionCapitulo, cambios)),
+      async (respuesta) => respuesta.status === 204 ? undefined : json(capitulo)(respuesta)),
     listarVoces: () => enviar("/voces", {}, json(listaVoces)),
     crearNarracion: async (solicitud: SolicitudNarracion) => enviar("/narraciones",
       cuerpoJson("POST", entrada(solicitudNarracion, solicitud)), json(trabajoNarracion)),
-    obtenerNarracion: async (narracionId: string) => enviar(`/narraciones/${id(narracionId)}`, {}, json(trabajoNarracion)),
+    obtenerNarracion: async (narracionId: string, signal?: AbortSignal) =>
+      enviar(`/narraciones/${id(narracionId)}`, { signal }, json(trabajoNarracion)),
     cancelarNarracion: async (narracionId: string) => enviar(`/narraciones/${id(narracionId)}`, { method: "DELETE" },
       async (respuesta) => respuesta.status === 204 ? undefined : json(trabajoNarracion)(respuesta)),
     async descargarAudio(narracionId: string, opcionesDescarga: OpcionesDescargaAudio = {}) {

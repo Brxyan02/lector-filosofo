@@ -61,6 +61,25 @@ describe("cliente HTTP", () => {
     expect(transporte).toHaveBeenCalledTimes(1);
   });
 
+  it("admite una confirmación de inclusión sin cuerpo", async () => {
+    const transporte = vi.fn<TransporteHttp>().mockResolvedValue(new Response(null, { status: 204 }));
+    const api = crearClienteApi({ direccion, credencial, transporte });
+    await expect(api.establecerInclusion("c1", { incluido: false })).resolves.toBeUndefined();
+    expect(transporte.mock.calls[0]).toEqual([direccion + "/capitulos/c1", expect.objectContaining({
+      method: "PATCH", body: JSON.stringify({ incluido: false }),
+    })]);
+  });
+
+  it("cancela el sondeo y la solicitud aunque el transporte no conteste", async () => {
+    const transporte = vi.fn<TransporteHttp>().mockImplementation(() => new Promise(() => undefined));
+    const api = crearClienteApi({ direccion, credencial, transporte });
+    const control = new AbortController();
+    const resultado = api.obtenerLibro("l1", control.signal);
+    control.abort();
+    await expect(resultado).rejects.toMatchObject({ codigo: "SOLICITUD_CANCELADA" });
+    expect(transporte.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  });
+
   it("admite un rango y valida la longitud de la respuesta de audio", async () => {
     const transporte = vi.fn<TransporteHttp>()
       .mockResolvedValueOnce(new Response(new Uint8Array([1, 2]), { status: 206, headers: {
