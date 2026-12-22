@@ -9,7 +9,9 @@ function Navegacion() {
     <>
       <StatusBar style={tema === "oscuro" ? "light" : "dark"} />
       <Stack screenOptions={{
-        headerStyle: { backgroundColor: colores.superficie },
+        headerStyle: { backgroundColor: colores.fondo },
+        headerShadowVisible: false,
+        headerTitleStyle: { fontWeight: "700" },
         headerTintColor: colores.texto,
         headerBackTitle: "Volver",
         contentStyle: { backgroundColor: colores.fondo },

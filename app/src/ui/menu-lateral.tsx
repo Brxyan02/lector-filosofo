@@ -3,26 +3,36 @@ import { Animated, Image, Modal, Pressable, View, useWindowDimensions } from "re
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { entradasMenu, type RutaMenu } from "../dominio/menu";
 import { inicialDelNombre, type Perfil } from "../dominio/perfil";
-import { Texto } from "./componentes";
+import { BotonIcono, Icono, Texto, type NombreIcono } from "./componentes";
 import { medidas } from "./paletas";
 import { usarTema } from "./tema";
 
 export function BotonMenu({ alPulsar }: { alPulsar: () => void }) {
-  const { colores } = usarTema();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Abrir menú" onPress={alPulsar}
-      style={{ width: medidas.zonaTactil, height: medidas.zonaTactil, justifyContent: "center", alignItems: "center", gap: 5 }}>
-      {[0, 1, 2].map((barra) => <View key={barra} style={{ width: 22, height: 2.5, borderRadius: 2, backgroundColor: colores.texto }} />)}
-    </Pressable>
-  );
+  return <BotonIcono icono="menu" etiqueta="Abrir menú" alPulsar={alPulsar} />;
 }
 
 export function BotonAnadir({ alPulsar }: { alPulsar: () => void }) {
+  return <BotonIcono icono="add" etiqueta="Añadir libro" alPulsar={alPulsar} />;
+}
+
+const iconosMenu: Record<RutaMenu, NombreIcono> = {
+  "/": "local-library", "/ajustes": "settings", "/perfil": "person", "/anadir": "add",
+};
+
+function FilaMenu({ icono, etiqueta, activa = false, peligro = false, alPulsar }: {
+  icono: NombreIcono; etiqueta: string; activa?: boolean; peligro?: boolean; alPulsar: () => void;
+}) {
   const { colores } = usarTema();
+  const color = peligro ? colores.error : colores.texto;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Añadir libro" onPress={alPulsar}
-      style={{ width: medidas.zonaTactil, height: medidas.zonaTactil, justifyContent: "center", alignItems: "center" }}>
-      <Texto style={{ color: colores.primario, fontSize: 32, lineHeight: 36, fontWeight: "500" }}>+</Texto>
+    <Pressable accessibilityRole="button" accessibilityLabel={etiqueta} accessibilityState={{ selected: activa }}
+      android_ripple={{ color: colores.texto + "20" }} onPress={alPulsar}
+      style={{
+        minHeight: 56, flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, marginHorizontal: 12,
+        borderRadius: medidas.radio, overflow: "hidden", backgroundColor: activa ? colores.seleccionado : "transparent",
+      }}>
+      <Icono nombre={icono} color={activa ? colores.primario : color} />
+      <Texto style={{ color, fontWeight: activa ? "700" : "500" }}>{etiqueta}</Texto>
     </Pressable>
   );
 }
@@ -82,20 +92,11 @@ export function MenuLateral({ abierto, perfil, alCerrar, alElegir, alAbrirPerfil
             <Texto variante="secundario">Ver perfil</Texto>
           </Pressable>
           {entradasMenu.map((entrada) => (
-            <Pressable key={entrada.ruta} accessibilityRole="button" accessibilityLabel={entrada.etiqueta}
-              accessibilityState={{ selected: entrada.ruta === "/" }} android_ripple={{ color: colores.texto + "20" }}
-              style={{ minHeight: 56, justifyContent: "center", paddingHorizontal: medidas.margen,
-                backgroundColor: entrada.ruta === "/" ? colores.seleccionado : undefined }}
-              onPress={() => { alElegir(entrada.ruta); }}>
-              <Texto style={{ fontWeight: entrada.ruta === "/" ? "700" : "400" }}>{entrada.etiqueta}</Texto>
-            </Pressable>
+            <FilaMenu key={entrada.ruta} icono={iconosMenu[entrada.ruta]} etiqueta={entrada.etiqueta} activa={entrada.ruta === "/"}
+              alPulsar={() => { alElegir(entrada.ruta); }} />
           ))}
           <View style={{ flex: 1 }} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Salir" android_ripple={{ color: colores.texto + "20" }}
-            style={{ minHeight: 56, justifyContent: "center", paddingHorizontal: medidas.margen, borderTopWidth: 1, borderColor: colores.borde }}
-            onPress={alSalir}>
-            <Texto style={{ color: colores.error, fontWeight: "700" }}>Salir</Texto>
-          </Pressable>
+          <FilaMenu icono="logout" etiqueta="Salir" peligro alPulsar={alSalir} />
         </Animated.View>
       </View>
     </Modal>

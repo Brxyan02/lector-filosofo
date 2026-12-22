@@ -8,7 +8,7 @@ import type { RutaMenu } from "@/dominio/menu";
 import type { Perfil, RepositorioPerfil } from "@/dominio/perfil";
 import { usarAplicacion } from "@/estado/aplicacion";
 import { crearOperacionesLibro } from "@/estado/operaciones-libro";
-import { Boton, EstadoCargando, EstadoError, EstadoVacio, medidas, Pantalla, Tarjeta, Texto } from "@/ui";
+import { Boton, EstadoCargando, EstadoError, EstadoVacio, medidas, Pantalla, Tarjeta, Texto, TituloSeccion } from "@/ui";
 import { LibroCuadricula, LibroEscuchando } from "@/ui/libros";
 import { usarEstiloLista } from "@/ui/lista";
 import { BotonAnadir, BotonMenu, MenuLateral } from "@/ui/menu-lateral";
@@ -127,7 +127,7 @@ function Biblioteca({ inicio, perfil, biblioteca, bloques, api, desvincular }: P
   };
 
   const renderizar = ({ item: fila }: { item: FilaInicio }) => {
-    if (fila.tipo === "seccion") return <Texto variante="titulo">{fila.titulo}</Texto>;
+    if (fila.tipo === "seccion") return <TituloSeccion>{fila.titulo}</TituloSeccion>;
     if (fila.tipo === "escuchando") return <LibroEscuchando item={fila.item} alAbrir={abrir} alOpciones={mostrarOpciones} />;
     const [primero, segundo] = fila.items;
     return (
@@ -150,8 +150,8 @@ function Biblioteca({ inicio, perfil, biblioteca, bloques, api, desvincular }: P
           <View style={{ gap: medidas.espacio }}>
             {api === null && (
               <Tarjeta>
-                <Texto variante="titulo">Dispositivo no vinculado</Texto>
-                <Texto>Vincula el dispositivo con tu PC para añadir libros y escucharlos.</Texto>
+                <TituloSeccion>Dispositivo no vinculado</TituloSeccion>
+                <Texto variante="secundario">Vincula el dispositivo con tu PC para añadir libros y escucharlos.</Texto>
                 <Boton etiqueta="Ir a Ajustes" alPulsar={() => { router.push("/ajustes"); }} />
               </Tarjeta>
             )}

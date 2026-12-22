@@ -90,8 +90,8 @@ interface PropsBoton {
 
 export function Boton({ etiqueta, accesibilidad = etiqueta, alPulsar, variante = "principal", deshabilitado = false, seleccionado, icono }: PropsBoton) {
   const { colores } = usarTema();
-  const principal = variante === "principal" && !seleccionado;
-  const fondo = deshabilitado ? colores.seleccionado : principal ? colores.primario : colores.seleccionado;
+  const principal = (variante === "principal" || seleccionado === true) && !deshabilitado;
+  const fondo = principal ? colores.primario : colores.seleccionado;
   const color = deshabilitado ? colores.secundario : variante === "peligro" ? colores.error : principal ? colores.sobrePrimario : colores.texto;
   return (
     <Pressable
@@ -104,7 +104,7 @@ export function Boton({ etiqueta, accesibilidad = etiqueta, alPulsar, variante =
       style={{
         minHeight: medidas.zonaTactil, minWidth: medidas.zonaTactil, borderRadius: medidas.pildora, overflow: "hidden",
         paddingVertical: 10, paddingHorizontal: 20, justifyContent: "center", alignItems: "center", flexDirection: "row", gap: 8,
-        backgroundColor: fondo, borderWidth: seleccionado ? 2 : 0, borderColor: colores.primario,
+        backgroundColor: fondo,
       }}
     >
       {icono !== undefined && <Icono nombre={icono} color={color} tamano={20} />}
@@ -135,8 +135,8 @@ export function CampoTexto({ etiqueta, ...props }: { etiqueta: string } & TextIn
         onBlur={() => { cambiarEnfocado(false); }}
         {...props}
         style={[{
-          minHeight: medidas.zonaTactil, borderRadius: medidas.radio, borderWidth: enfocado ? 2 : 0, borderColor: colores.primario,
-          paddingHorizontal: 16, paddingVertical: 12, fontSize: 16, color: colores.texto, backgroundColor: colores.seleccionado,
+          minHeight: medidas.zonaTactil, borderRadius: medidas.radio, paddingHorizontal: 16, paddingVertical: 12, fontSize: 16, color: colores.texto,
+          backgroundColor: enfocado ? colores.superficie : colores.seleccionado,
         }, props.style]}
       />
     </View>
@@ -165,6 +165,35 @@ export function FilaAjuste({ titulo, descripcion, derecha, alPulsar }: {
   );
 }
 
+export function TituloSeccion({ children }: { children: string }) {
+  return <Texto variante="titulo" style={{ fontSize: 18 }}>{children}</Texto>;
+}
+
+export function Segmentado<T extends string>({ etiqueta, opciones, valor, alCambiar, deshabilitado = false }: {
+  etiqueta: string; opciones: readonly { valor: T; etiqueta: string }[]; valor: T; alCambiar: (valor: T) => void; deshabilitado?: boolean;
+}) {
+  const { colores } = usarTema();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={etiqueta}
+      style={{ flexDirection: "row", backgroundColor: colores.seleccionado, borderRadius: medidas.pildora, padding: 4 }}>
+      {opciones.map((opcion) => {
+        const activa = opcion.valor === valor;
+        return (
+          <Pressable key={opcion.valor} accessibilityRole="radio" accessibilityLabel={`${etiqueta}: ${opcion.etiqueta}`}
+            accessibilityState={{ checked: activa, disabled: deshabilitado }} disabled={deshabilitado}
+            onPress={() => { alCambiar(opcion.valor); }}
+            style={{
+              flex: 1, minHeight: medidas.zonaTactil - 8, borderRadius: medidas.pildora, alignItems: "center", justifyContent: "center",
+              backgroundColor: activa ? colores.primario : "transparent", opacity: deshabilitado ? 0.5 : 1,
+            }}>
+            <Texto style={{ color: activa ? colores.sobrePrimario : colores.texto, fontWeight: "600" }}>{opcion.etiqueta}</Texto>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function InterruptorAjuste({ titulo, descripcion, valor, alCambiar, deshabilitado }: {
   titulo: string; descripcion?: string; valor: boolean; alCambiar: (valor: boolean) => void; deshabilitado?: boolean;
 }) {
@@ -172,7 +201,7 @@ export function InterruptorAjuste({ titulo, descripcion, valor, alCambiar, desha
   return (
     <FilaAjuste titulo={titulo} descripcion={descripcion} derecha={(
       <Switch accessibilityLabel={titulo} value={valor} onValueChange={alCambiar} disabled={deshabilitado}
-        trackColor={{ false: colores.borde, true: colores.primario }} thumbColor="#FFFFFF" />
+        trackColor={{ false: colores.secundario, true: colores.primario }} thumbColor="#FFFFFF" />
     )} />
   );
 }
