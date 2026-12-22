@@ -2,7 +2,7 @@ import type { Libro } from "@lector/contratos";
 import { describe, expect, it } from "vitest";
 import { crearRepositorioInicioMemoria } from "../src/datos/inicio-memoria";
 import { crearRepositorioMemoria } from "../src/datos/memoria";
-import { accionAlTocar, construirFilasInicio, porcentajeProgreso, type LibroInicio } from "../src/dominio/inicio";
+import { accionAlTocar, construirFilasInicio, etiquetaProgreso, porcentajeProgreso, type LibroInicio } from "../src/dominio/inicio";
 
 function libro(id: string, creado: string, extra: Partial<Libro> = {}): Libro {
   return { id, titulo: `Libro ${id}`, estado: "listo", motivoError: null, paginas: 10, creado, ...extra };
@@ -98,5 +98,21 @@ describe("repositorio de inicio", () => {
     expect(await inicio.obtenerPerfil()).toEqual({ nombre: "Ana 'María'; DROP TABLE libros;--", foto: "file:///perfil/foto.jpg" });
     await expect(inicio.guardarNombre("   ")).rejects.toThrow();
     await expect(inicio.guardarNombre("x".repeat(41))).rejects.toThrow();
+  });
+});
+
+describe("etiquetaProgreso", () => {
+  it("muestra Nuevo si nunca se ha escuchado", () => {
+    expect(etiquetaProgreso(0, false)).toBe("Nuevo");
+  });
+
+  it("muestra el porcentaje redondeado si se ha escuchado", () => {
+    expect(etiquetaProgreso(0.374, true)).toBe("37 %");
+    expect(etiquetaProgreso(1, true)).toBe("100 %");
+  });
+
+  it("limita valores fuera de rango", () => {
+    expect(etiquetaProgreso(2, true)).toBe("100 %");
+    expect(etiquetaProgreso(-1, true)).toBe("0 %");
   });
 });

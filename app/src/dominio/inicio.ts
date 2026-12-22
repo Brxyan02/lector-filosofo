@@ -116,3 +116,8 @@ export function estadisticasDeInicio(items: readonly LibroInicio[]) {
     librosEnEscucha: items.filter(estaEnEscucha).length,
   };
 }
+
+export function etiquetaProgreso(progreso: number, escuchado: boolean): string {
+  if (!escuchado) return "Nuevo";
+  return `${porcentajeProgreso(progreso).toString()} %`;
+}

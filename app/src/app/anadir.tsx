@@ -5,7 +5,7 @@ import { seleccionarPdf } from "@/datos/seleccionar-pdf";
 import type { RepositorioBiblioteca } from "@/dominio/biblioteca";
 import { esperarProcesamiento, mensajeError, resultadoImportacion } from "@/dominio/importacion";
 import { usarAplicacion } from "@/estado/aplicacion";
-import { Boton, EstadoCargando, EstadoError, Pantalla, Tarjeta, Texto } from "@/ui";
+import { Boton, EstadoCargando, EstadoError, Pantalla, Tarjeta, Texto, TituloSeccion } from "@/ui";
 
 function ImportarPdf({ api, biblioteca }: { api: ClienteApi; biblioteca: RepositorioBiblioteca }) {
   const router = useRouter();
@@ -50,9 +50,9 @@ function ImportarPdf({ api, biblioteca }: { api: ClienteApi; biblioteca: Reposit
   return (
     <>
       <Tarjeta>
-        <Texto variante="titulo">Elige un archivo PDF</Texto>
-        <Texto>Debe tener texto seleccionable y pesar como máximo 50 MB.</Texto>
-        <Boton etiqueta="Seleccionar PDF" deshabilitado={fase !== null} alPulsar={importar} />
+        <TituloSeccion>Elige un archivo PDF</TituloSeccion>
+        <Texto variante="secundario">Debe tener texto seleccionable y pesar como máximo 50 MB.</Texto>
+        <Boton etiqueta="Seleccionar PDF" icono="upload-file" deshabilitado={fase !== null} alPulsar={importar} />
       </Tarjeta>
       {fase === "seleccionando" && <EstadoCargando mensaje="Abriendo el selector de archivos…" />}
       {fase === "subiendo" && <EstadoCargando mensaje="Enviando el PDF al PC…" />}
@@ -80,8 +80,8 @@ export default function AnadirLibro() {
       {aplicacion.estado === "error" && <EstadoError mensaje="No se pudo abrir la biblioteca." reintentar={aplicacion.reintentar} />}
       {aplicacion.estado === "lista" && (aplicacion.api === null ? (
         <Tarjeta>
-          <Texto variante="titulo">Vincula tu PC para añadir libros</Texto>
-          <Texto>Abre Ajustes y vincula el dispositivo antes de elegir un PDF.</Texto>
+          <TituloSeccion>Vincula tu PC para añadir libros</TituloSeccion>
+          <Texto variante="secundario">Abre Ajustes y vincula el dispositivo antes de elegir un PDF.</Texto>
           <Boton etiqueta="Ir a Ajustes" alPulsar={() => { router.push("/ajustes"); }} />
         </Tarjeta>
       ) : <ImportarPdf api={aplicacion.api} biblioteca={aplicacion.biblioteca} />)}
