@@ -4,8 +4,10 @@ import { z } from "zod";
 import { avance, capituloLocal, descarga, prepararDescarga, trabajoLocal, type RepositorioBiblioteca } from "../dominio/biblioteca";
 import { direccionServidor, type RepositorioPreferencias } from "../dominio/conexion";
 import { velocidades, type RepositorioPreferenciasReproduccion } from "../dominio/reproductor";
+import type { RepositorioBloques } from "../dominio/descargas-bloques";
 import { preferenciaTema } from "../dominio/tema";
 import { enteroNoNegativo, identificador } from "../dominio/validacion";
+import { crearRepositorioBloquesSqlite } from "./bloques-sqlite";
 import { migrar } from "./migraciones";
 
 const filaCapitulo = capitulo.extend({
@@ -42,8 +44,9 @@ const filaResumen = libro.extend({
   avance: fila.capituloId === null ? null : avance.parse({ ...fila, libroId: fila.id }),
 }));
 
-export function crearRepositorioSqlite(base: SQLiteDatabase): RepositorioBiblioteca & RepositorioPreferencias & RepositorioPreferenciasReproduccion {
+export function crearRepositorioSqlite(base: SQLiteDatabase): RepositorioBiblioteca & RepositorioPreferencias & RepositorioPreferenciasReproduccion & RepositorioBloques {
   return {
+    ...crearRepositorioBloquesSqlite(base),
     async guardarLibro(valor) {
       const dato = libro.parse(valor);
       await base.runAsync(`INSERT INTO libros (id, titulo, estado, motivoError, paginas, creado) VALUES (?, ?, ?, ?, ?, ?)
@@ -118,9 +121,9 @@ export function crearRepositorioSqlite(base: SQLiteDatabase): RepositorioBibliot
       await base.runAsync("DELETE FROM descargas WHERE narracionId = ?", id);
     },
     async bytesDescargados() {
-      const fila = z.object({ total: enteroNoNegativo }).parse(
-        await base.getFirstAsync("SELECT COALESCE(SUM(bytes), 0) AS total FROM descargas WHERE estado = ?", "guardada"),
-      );
+      const fila = z.object({ total: enteroNoNegativo }).parse(await base.getFirstAsync(`SELECT
+        (SELECT COALESCE(SUM(bytes), 0) FROM descargas WHERE estado = ?)
+        + (SELECT COALESCE(SUM(bytes), 0) FROM bloques_descargados WHERE estado = ?) AS total`, "guardada", "guardada"));
       return fila.total;
     },
     async guardarAvance(valor) {

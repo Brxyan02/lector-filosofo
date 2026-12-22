@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import { z } from "zod";
+import { migracionesDeBloques } from "./migraciones-bloques";
 
 const migraciones = [
   {
@@ -64,6 +65,7 @@ const migraciones = [
     numero: 100,
     sql: "ALTER TABLE preferencias ADD COLUMN velocidad REAL NOT NULL DEFAULT 1 CHECK (velocidad IN (0.75, 1, 1.25, 1.5, 2));",
   },
+  ...migracionesDeBloques,
 ];
 
 const filasMigraciones = z.array(z.object({ numero: z.number().int().positive() }));
