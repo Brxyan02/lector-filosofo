@@ -12,6 +12,7 @@
     ],
     "android": {
       "package": "com.brxyan02.lectorfilosofo",
+      "permissions": ["android.permission.WAKE_LOCK"],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -41,7 +42,12 @@
       ],
       "expo-build-properties",
       "expo-sqlite",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": true
+        }
+      ],
       "expo-secure-store"
     ],
     "experiments": {

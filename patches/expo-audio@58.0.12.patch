@@ -1,0 +1,51 @@
+diff --git a/android/src/main/java/expo/modules/audio/AudioModule.kt b/android/src/main/java/expo/modules/audio/AudioModule.kt
+index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..c9f68f1a1e7f546f7f68ea462a1c57639163276e 100644
+--- a/android/src/main/java/expo/modules/audio/AudioModule.kt
++++ b/android/src/main/java/expo/modules/audio/AudioModule.kt
+@@ -107,8 +107,8 @@ class AudioModule : Module() {
+         AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+           focusAcquired = false
+           allPlayables.forEach { playable ->
+-            if (playable.isPlaying) {
+-              playable.isPaused = true
++            if (playable.player.playWhenReady) {
++              playable.isPaused = false
+               playable.pause()
+             }
+           }
+@@ -122,8 +122,8 @@ class AudioModule : Module() {
+           } else {
+             focusAcquired = false
+             allPlayables.forEach { playable ->
+-              if (playable.isPlaying) {
+-                playable.isPaused = true
++              if (playable.player.playWhenReady) {
++                playable.isPaused = false
+                 playable.pause()
+               }
+             }
+@@ -234,10 +234,11 @@ class AudioModule : Module() {
+       audioFocusRequest = AudioFocusRequest.Builder(requestType).run {
+         setAudioAttributes(
+           AudioAttributes.Builder()
+-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
++            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+             .build()
+         )
+         setAcceptsDelayedFocusGain(true)
++        setWillPauseWhenDucked(interruptionMode != InterruptionMode.DUCK_OTHERS)
+         setOnAudioFocusChangeListener(audioFocusChangeListener)
+         build()
+       }
+diff --git a/android/src/main/java/expo/modules/audio/AudioPlayer.kt b/android/src/main/java/expo/modules/audio/AudioPlayer.kt
+index fb2d0b57fb8718df04e5c073b70837b2658f2c16..24faf84f80ce1908d3c7a8d77b0ebe81eb2f8b2f 100644
+--- a/android/src/main/java/expo/modules/audio/AudioPlayer.kt
++++ b/android/src/main/java/expo/modules/audio/AudioPlayer.kt
+@@ -37,6 +37,7 @@ class AudioPlayer(
+     .setLooper(context.mainLooper)
+     .setAudioAttributes(AudioAttributes.DEFAULT, false)
+     .setHandleAudioBecomingNoisy(true)
++    .setWakeMode(C.WAKE_MODE_LOCAL)
+     .setSeekForwardIncrementMs(SEEK_JUMP_INTERVAL_MS)
+     .setSeekBackIncrementMs(SEEK_JUMP_INTERVAL_MS)
+     .apply {
