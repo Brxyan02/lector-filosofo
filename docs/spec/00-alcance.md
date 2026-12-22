@@ -39,13 +39,13 @@ Proyecto de portafolio: debe poder demostrarse en un celular real, sin pagar ser
 | Pruebas | Celular real por depuración inalámbrica |
 | Servidor | Node con Fastify, en el PC del desarrollador |
 | Limpieza | Reglas propias, sin IA ni LangChain |
-| Voz | Chatterbox Multilingual en el PC, por probar |
+| Voz | Qwen3-TTS 0,6B (Apache 2.0) en el PC, clonando una voz de referencia propia; sin ajuste de ritmo posterior |
 | Audio | Se genera por adelantado y se guarda; tardar es aceptable |
 | Seguridad de la conexión | Vinculación con código, el servidor solo atiende al celular vinculado |
 
 ## Riesgos abiertos
 
-1. **Chatterbox:** ya no se mantiene y el PC no tiene tarjeta NVIDIA. Hay que medir el tiempo por párrafo y la calidad en español antes de la spec de narración.
+1. **Voz:** Qwen3-TTS en CPU tarda unas 5 veces la duración del audio. Un capítulo de 30 minutos son unas 2,5 horas de PC. Por eso se narra por capítulos, por adelantado.
 2. **Audio en segundo plano:** puede exigir una compilación propia con servicio en primer plano. Se confirma en la spec del reproductor.
 3. **Conexión:** celular y PC deben estar en la misma red para vincular y para generar. La descarga queda guardada en el celular.
 4. **Limpieza:** los libros con diseños complejos pueden salir imperfectos. Por eso existe la revisión del texto.
