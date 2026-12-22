@@ -1,71 +1,153 @@
+import type { PlanLectura } from "@lector/contratos";
 import { describe, expect, it, vi } from "vitest";
 import { crearMotorEnMemoria } from "../src/datos/motor-en-memoria";
-import { crearReproductor, type CapituloReproductor } from "../src/dominio/reproductor";
 import type { Avance } from "../src/dominio/biblioteca";
+import { crearReproductor, type FuenteDeBloques, type RegistroDeEscucha } from "../src/dominio/reproductor";
+import { planDeEjemplo } from "./plan-ejemplo";
 
-const primero = { id: "c1", titulo: "Uno", parrafos: ["Inicio", "Desarrollo", "Final"] };
-const segundo = { id: "c2", titulo: "Dos", parrafos: ["Otro capítulo"] };
-const capitulos = [primero, segundo];
-const pista = { uri: "file:///uno.m4a", duracion: 56, duracionesParrafos: [12.8, 18.2, 25] };
+const textos = [
+  { id: "c1", titulo: "Uno", parrafos: ["a", "b", "c", "d"] },
+  { id: "c2", titulo: "Dos", parrafos: ["e", "<b>f</b>"] },
+  { id: "c3", titulo: "Tres", parrafos: ["g", "h"] },
+];
 
-function escenario(opciones: { avance?: Avance; descargado?: boolean } = {}) {
+function listoEn(plan: PlanLectura, ids: string[]): PlanLectura {
+  return { ...plan, secciones: plan.secciones.map((seccion) => ({
+    ...seccion,
+    bloques: seccion.bloques.map((dato) => ids.includes(dato.id) && dato.estado !== "listo"
+      ? { ...dato, estado: "listo" as const, duracion: 20, duracionesParrafos: [10, 10], bytes: 5 } : dato),
+  })) };
+}
+
+function escenario(opciones: { avance?: Avance; descargados?: string[]; plan?: PlanLectura } = {}) {
   let ahora = 0;
-  let velocidadGuardada = 1.25;
   const avances: Avance[] = [];
+  const escuchas: { capituloId: string; parrafo: number }[] = [];
+  const tiempo: number[] = [];
+  const terminados: string[] = [];
+  const archivos = new Set(opciones.descargados ?? ["b1", "b2"]);
+  const oyentes = new Set<() => void>();
+  const asegurados: string[][] = [];
+  let planServidor = opciones.plan ?? planDeEjemplo();
+  const tareas: (() => void)[] = [];
   const motor = crearMotorEnMemoria();
-  const obtenerAudio = (capitulo: CapituloReproductor) => Promise.resolve(capitulo.id === primero.id ? pista
-    : opciones.descargado ? { uri: "file:///dos.m4a", duracion: 20, duracionesParrafos: [20] } : null);
+  const fuente: FuenteDeBloques = {
+    uriLocal: (id) => Promise.resolve(archivos.has(id) ? `file:///${id}.m4a` : null),
+    asegurar: (_libro, bloques) => { asegurados.push(bloques.map(({ id }) => id)); },
+    descartar: (id) => { archivos.delete(id); return Promise.resolve(); },
+    suscribir: (avisar) => { oyentes.add(avisar); return () => { oyentes.delete(avisar); }; },
+  };
+  const registro: RegistroDeEscucha = {
+    registrarTiempoEscuchado: (segundos) => { tiempo.push(segundos); },
+    marcarLibroTerminado: (id) => { terminados.push(id); },
+  };
   const reproductor = crearReproductor({
     libro: { id: "l1", titulo: "Ensayo" },
-    capitulos,
-    capituloInicial: opciones.avance?.capituloId ?? primero.id,
+    plan: planServidor,
+    partes: textos,
     avance: opciones.avance ?? null,
     velocidad: 1.25,
     reloj: () => ahora,
-    motor,
-    obtenerAudio,
+    temporizador: (accion) => { tareas.push(accion); return () => undefined; },
+    motor, fuente, registro,
+    obtenerPlan: () => Promise.resolve(planServidor),
+    informarEscucha: (_libro, solicitud) => { escuchas.push(solicitud); return Promise.resolve(); },
     guardarAvance: (avance) => { avances.push(avance); return Promise.resolve(); },
-    guardarVelocidad: (velocidad) => { velocidadGuardada = velocidad; return Promise.resolve(); },
+    guardarVelocidad: () => Promise.resolve(),
   });
   return {
-    reproductor, motor, avances,
+    reproductor, motor, avances, escuchas, tiempo, terminados, asegurados,
     reloj: (ms: number) => { ahora = ms; },
-    velocidad: () => velocidadGuardada,
+    publicar: async (ids: string[], descargar = true) => {
+      planServidor = listoEn(planServidor, ids);
+      if (descargar) for (const id of ids) archivos.add(id);
+      await reproductor.actualizarPlan();
+      for (const avisar of oyentes) avisar();
+      await Promise.resolve();
+    },
+    sondear: async () => { tareas.at(-1)?.(); await Promise.resolve(); },
+    tareas,
   };
 }
 
-describe("reproductor", () => {
-  it("reanuda el capítulo y segundo guardados, sin empezar hasta pulsar reproducir", async () => {
-    const avance = { libroId: "l1", capituloId: "c2", parrafo: 0, segundo: 14, fecha: new Date(0).toISOString() };
-    const { reproductor, motor } = escenario({ avance, descargado: true });
+async function vaciar() {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+}
+
+describe("reproductor por bloques", () => {
+  it("reanuda desde el avance guardado sin empezar a sonar e informa el punto de escucha al abrir", async () => {
+    const avance = { libroId: "l1", capituloId: "c1", parrafo: 3, segundo: 85, fecha: new Date(0).toISOString() };
+    const { reproductor, motor, escuchas } = escenario({ avance });
     await reproductor.abrir();
-    expect(reproductor.leer()).toMatchObject({ estado: "pausado", capitulo: segundo, segundo: 14, parrafoActivo: 0 });
-    expect(motor.leer()).toMatchObject({ segundo: 14, reproduciendo: false, velocidad: 1.25 });
+    expect(reproductor.leer()).toMatchObject({ estado: "pausado", posicion: 85, parrafoActivo: 3, parte: { capituloId: "c1" } });
+    expect(motor.leer()).toMatchObject({ uri: "file:///b2.m4a", segundo: 25, reproduciendo: false, velocidad: 1.25 });
+    expect(escuchas).toEqual([{ capituloId: "c1", parrafo: 3, vozId: "v1" }]);
   });
 
-  it("usa los límites exactos de las duraciones y permite saltar en ambas direcciones", async () => {
+  it("encadena al siguiente bloque listo sin pasar por esperas y precarga el siguiente", async () => {
     const { reproductor, motor } = escenario();
     await reproductor.abrir();
     await reproductor.alternar();
-    await motor.informar(12.799);
-    expect(reproductor.leer().parrafoActivo).toBe(0);
-    await motor.informar(12.8);
-    expect(reproductor.leer().parrafoActivo).toBe(1);
-    await reproductor.saltarParrafo(1);
-    expect(motor.leer().segundo).toBe(31);
-    await reproductor.saltarParrafo(-1);
-    expect(motor.leer().segundo).toBe(12.8);
-    await reproductor.irAParrafo(0);
-    await reproductor.saltarSegundos(-15);
-    expect(motor.leer().segundo).toBe(0);
-    await reproductor.saltarSegundos(30);
-    expect(motor.leer().segundo).toBe(30);
-    await reproductor.saltarSegundos(30);
-    expect(motor.leer().segundo).toBe(56);
+    await vaciar();
+    expect(motor.leer().precargados).toContain("file:///b2.m4a");
+    await motor.informar(60, "fin");
+    expect(reproductor.leer()).toMatchObject({ estado: "reproduciendo", tramo: { bloqueId: "b2" }, posicion: 60 });
+    expect(motor.leer()).toMatchObject({ uri: "file:///b2.m4a", reproduciendo: true });
   });
 
-  it("guarda cada diez segundos de reloj, al pausar y al cambiar de capítulo", async () => {
-    const { reproductor, motor, avances, reloj } = escenario({ descargado: true });
+  it("espera en generando si el siguiente no está listo y reanuda solo cuando está listo y descargado", async () => {
+    const { reproductor, motor, publicar } = escenario();
+    await reproductor.abrir();
+    await reproductor.alternar();
+    await motor.informar(60, "fin");
+    await motor.informar(40, "fin");
+    expect(reproductor.leer()).toMatchObject({ estado: "generando", tramo: { bloqueId: "b3" }, estimado: true });
+    expect(motor.leer().reproduciendo).toBe(false);
+    await publicar(["b3"], false);
+    expect(reproductor.leer().estado).toBe("descargando");
+    await publicar(["b3"]);
+    await vaciar();
+    expect(reproductor.leer()).toMatchObject({ estado: "reproduciendo", tramo: { bloqueId: "b3" } });
+    expect(motor.leer().uri).toBe("file:///b3.m4a");
+  });
+
+  it("al saltar a un bloque sin generar muestra generando, avisa al servidor y reproduce al estar disponible", async () => {
+    const { reproductor, motor, escuchas, publicar, asegurados } = escenario();
+    await reproductor.abrir();
+    await reproductor.saltarA(210);
+    expect(reproductor.leer()).toMatchObject({ estado: "generando", tramo: { bloqueId: "b4" }, estimado: true });
+    expect(escuchas.at(-1)).toEqual({ capituloId: "c3", parrafo: 0, vozId: "v1" });
+    expect(asegurados.at(-1)?.[0]).toBe("b4");
+    await publicar(["b4"]);
+    await vaciar();
+    expect(reproductor.leer()).toMatchObject({ estado: "reproduciendo", tramo: { bloqueId: "b4" } });
+    expect(motor.leer().segundo).toBeCloseTo(4, 5);
+  });
+
+  it("calcula el párrafo activo con las duraciones del bloque y salta por párrafo y por parte", async () => {
+    const { reproductor, motor } = escenario({ descargados: ["b1", "b2", "b3", "b4"] });
+    await reproductor.abrir();
+    await reproductor.alternar();
+    await motor.informar(30.7);
+    expect(reproductor.leer().parrafoActivo).toBe(0);
+    await motor.informar(30.8);
+    expect(reproductor.leer().parrafoActivo).toBe(1);
+    await reproductor.saltarParrafo(1);
+    expect(reproductor.leer().posicion).toBe(60);
+    await reproductor.saltarParte(1);
+    expect(reproductor.leer()).toMatchObject({ parte: { capituloId: "c2" } });
+    await reproductor.saltarParte(-1);
+    expect(reproductor.leer()).toMatchObject({ parte: { capituloId: "c1" }, posicion: 0 });
+    await reproductor.irAParrafo(3);
+    expect(reproductor.leer().posicion).toBe(80);
+    await reproductor.saltarSegundos(-15);
+    expect(reproductor.leer().posicion).toBe(65);
+    await reproductor.saltarSegundos(30);
+    expect(reproductor.leer().posicion).toBe(95);
+  });
+
+  it("guarda el avance cada diez segundos, al pausar, al saltar y al cambiar de parte", async () => {
+    const { reproductor, motor, avances, reloj, escuchas } = escenario({ descargados: ["b1", "b2", "b3"], plan: listoEn(planDeEjemplo(), ["b3"]) });
     await reproductor.abrir();
     await reproductor.alternar();
     reloj(9_999);
@@ -73,45 +155,51 @@ describe("reproductor", () => {
     expect(avances).toHaveLength(0);
     reloj(10_000);
     await motor.informar(14);
+    expect(avances).toHaveLength(1);
     await reproductor.alternar();
-    await reproductor.saltarCapitulo(1);
-    expect(avances.map(({ capituloId, parrafo, segundo }) => [capituloId, parrafo, segundo]))
-      .toEqual([["c1", 1, 14], ["c1", 1, 14], ["c2", 0, 0]]);
-    await reproductor.saltarCapitulo(-1);
-    expect(reproductor.leer()).toMatchObject({ capitulo: primero, segundo: 0, estado: "pausado" });
+    expect(avances.at(-1)).toMatchObject({ capituloId: "c1", parrafo: 0, segundo: 14 });
+    await reproductor.saltarParte(1);
+    expect(avances.at(-1)).toMatchObject({ capituloId: "c2", segundo: 0 });
+    expect(escuchas.at(-1)).toMatchObject({ capituloId: "c2" });
   });
 
-  it("continúa automáticamente solo si el siguiente capítulo está guardado", async () => {
-    const guardado = escenario({ descargado: true });
-    const faltante = escenario();
-    for (const { reproductor, motor } of [guardado, faltante]) {
-      await reproductor.abrir();
-      await reproductor.alternar();
-      await motor.informar(56, "fin");
-    }
-    expect(guardado.reproductor.leer()).toMatchObject({ capitulo: segundo, estado: "reproduciendo", segundo: 0 });
-    expect(guardado.avances.at(-1)).toMatchObject({ capituloId: "c2", segundo: 0 });
-    expect(faltante.reproductor.leer()).toMatchObject({ capitulo: segundo, estado: "terminado", descargado: false });
-    expect(faltante.reproductor.leer().aviso).toContain("Descarga");
-    expect(faltante.motor.leer().reproduciendo).toBe(false);
-  });
-
-  it("aplica y guarda la velocidad, y no reanuda al interrumpirse", async () => {
-    const { reproductor, motor, avances, velocidad } = escenario();
+  it("informa el punto de escucha cada treinta segundos reproduciendo", async () => {
+    const { reproductor, motor, reloj, escuchas } = escenario();
     await reproductor.abrir();
-    await reproductor.cambiarVelocidad(1.5);
-    expect(velocidad()).toBe(1.5);
-    expect(motor.leer().velocidad).toBe(1.5);
+    await reproductor.alternar();
+    const antes = escuchas.length;
+    reloj(29_999);
+    await motor.informar(5);
+    expect(escuchas).toHaveLength(antes);
+    reloj(30_000);
+    await motor.informar(6);
+    expect(escuchas).toHaveLength(antes + 1);
+  });
+
+  it("registra el tiempo escuchado y marca el libro terminado al acabar el último bloque", async () => {
+    const todos = ["b1", "b2", "b3", "b4"];
+    const { reproductor, motor, tiempo, terminados, reloj } = escenario({ descargados: todos, plan: listoEn(planDeEjemplo(), todos) });
+    await reproductor.abrir();
+    await reproductor.alternar();
+    reloj(5_000);
+    await reproductor.alternar();
+    expect(tiempo).toEqual([5]);
+    await reproductor.alternar();
+    await reproductor.saltarA(10_000);
+    await motor.informar(20, "fin");
+    expect(reproductor.leer().estado).toBe("terminado");
+    expect(terminados).toEqual(["l1"]);
+    await reproductor.alternar();
+    expect(reproductor.leer()).toMatchObject({ estado: "reproduciendo", posicion: 0 });
+  });
+
+  it("una pausa del sistema no reanuda sola, y el contador de apagado detiene con el reloj inyectado", async () => {
+    const { reproductor, motor, reloj } = escenario();
+    await reproductor.abrir();
     await reproductor.alternar();
     await motor.informar(9, "pausa");
     expect(reproductor.leer().estado).toBe("pausado");
     expect(motor.leer().reproduciendo).toBe(false);
-    expect(avances.at(-1)).toMatchObject({ segundo: 9 });
-  });
-
-  it("detiene la reproducción al vencer el contador con el reloj inyectado", async () => {
-    const { reproductor, motor, reloj } = escenario();
-    await reproductor.abrir();
     await reproductor.alternar();
     await reproductor.programarApagado(15);
     reloj(899_999);
@@ -119,28 +207,37 @@ describe("reproductor", () => {
     expect(reproductor.leer().estado).toBe("reproduciendo");
     reloj(900_000);
     await motor.informar(41);
-    expect(reproductor.leer()).toMatchObject({ estado: "pausado", segundo: 41, apagarEn: null });
-    expect(motor.leer().reproduciendo).toBe(false);
+    expect(reproductor.leer()).toMatchObject({ estado: "pausado", apagarEn: null, aviso: "Terminó el contador de apagado." });
   });
 
-  it("no muestra reproducción activa si Android no puede iniciar el audio", async () => {
+  it("cambia la velocidad conservando el estado y recalcula la línea al llegar un plan nuevo", async () => {
+    const { reproductor, motor, publicar } = escenario();
+    await reproductor.abrir();
+    await reproductor.cambiarVelocidad(1.5);
+    expect(motor.leer().velocidad).toBe(1.5);
+    expect(reproductor.leer().duracionTotal).toBe(250);
+    await publicar(["b4"], false);
+    expect(reproductor.leer().duracionTotal).toBe(220);
+  });
+
+  it("descarta un archivo que no se puede abrir y lo vuelve a esperar", async () => {
     const { reproductor, motor } = escenario();
-    vi.spyOn(motor, "reproducir").mockRejectedValueOnce(new Error("Audio no disponible"));
+    motor.fallarProximaCarga();
     await reproductor.abrir();
-    await reproductor.alternar();
-    expect(reproductor.leer()).toMatchObject({ estado: "pausado", descargado: true });
-    expect(reproductor.leer().aviso).toContain("No se pudo iniciar");
+    expect(reproductor.leer().estado).toBe("descargando");
+    await reproductor.reintentar();
+    expect(reproductor.leer().estado).toBe("descargando");
   });
 
-  it("avanza al capítulo siguiente sin reproducirlo si se cumple el contador en el mismo instante", async () => {
-    const { reproductor, motor, reloj, avances } = escenario({ descargado: true });
+  it("muestra el texto como dato plano y sigue el plan por partes", async () => {
+    const { reproductor } = escenario();
     await reproductor.abrir();
-    await reproductor.alternar();
-    await reproductor.programarApagado(15);
-    reloj(900_000);
-    await motor.informar(56, "fin");
-    expect(reproductor.leer()).toMatchObject({ capitulo: segundo, estado: "pausado", apagarEn: null });
-    expect(avances.at(-1)).toMatchObject({ capituloId: segundo.id, segundo: 0 });
-    expect(motor.leer().reproduciendo).toBe(false);
+    await reproductor.saltarParte(1);
+    expect(reproductor.leer().parrafos).toEqual(["e", "<b>f</b>"]);
+    const avisar = vi.fn();
+    reproductor.suscribir(avisar);
+    reproductor.cerrar();
+    await reproductor.saltarParte(1);
+    expect(avisar).not.toHaveBeenCalled();
   });
 });

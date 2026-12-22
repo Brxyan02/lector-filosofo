@@ -1,4 +1,4 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
+import { createAudioPlayer, preload, requestNotificationPermissionsAsync, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 import { z } from "zod";
 import type { EventoDeAudio, MetadatosDeAudio, MotorDeAudio } from "../dominio/reproductor";
 
@@ -19,8 +19,8 @@ const controles = {
   seekForwardIntervalSeconds: 30,
 };
 
-function metadatosDe({ libro, capitulo }: MetadatosDeAudio) {
-  return { title: libro, artist: capitulo, albumTitle: libro };
+function metadatosDe({ libro, parte }: MetadatosDeAudio) {
+  return { title: libro, artist: parte, albumTitle: libro };
 }
 
 export function crearMotorExpoAudio(): MotorDeAudio {
@@ -34,6 +34,7 @@ export function crearMotorExpoAudio(): MotorDeAudio {
   let cargando = false;
   let activo = false;
   let metadatos: MetadatosDeAudio | undefined;
+  let uriActual = "";
 
   function emitir(evento: EventoDeAudio) {
     for (const recibir of escuchas) void recibir(evento);
@@ -52,12 +53,12 @@ export function crearMotorExpoAudio(): MotorDeAudio {
       if (playing && !isBuffering) confirmarInicio?.();
       if (didJustFinish) {
         reproduciendo = false;
-        emitir({ tipo: "fin", segundo });
+        emitir({ tipo: "fin", segundo, uri: uriActual });
       } else if (!isBuffering && playing !== reproduciendo) {
         reproduciendo = playing;
-        emitir({ tipo: playing ? "reproduccion" : "pausa", segundo });
+        emitir({ tipo: playing ? "reproduccion" : "pausa", segundo, uri: uriActual });
       } else {
-        emitir({ tipo: "posicion", segundo });
+        emitir({ tipo: "posicion", segundo, uri: uriActual });
       }
     });
     return () => { suscripcion.remove(); };
@@ -96,6 +97,7 @@ export function crearMotorExpoAudio(): MotorDeAudio {
       if (reproductor === undefined) {
         await setAudioModeAsync({ shouldPlayInBackground: true, playsInSilentMode: true, interruptionMode: "doNotMixPersistent" });
         if (generacion !== inicio) return;
+        void requestNotificationPermissionsAsync().catch(() => undefined);
         reproductor = createAudioPlayer(null, { updateInterval: 250 });
         desuscribir = escuchar(reproductor);
       }
@@ -111,10 +113,14 @@ export function crearMotorExpoAudio(): MotorDeAudio {
         if (segundo > 0) await actual.seekTo(segundo);
         if (generacion !== inicio) return;
         metadatos = nuevosMetadatos;
+        uriActual = local;
         if (activo) actual.updateLockScreenMetadata(metadatosDe(metadatos));
       } finally {
         cargando = false;
       }
+    },
+    precargar(uri) {
+      void preload(archivoDeAudio.parse(uri)).catch(() => undefined);
     },
     reproducir() {
       const actual = reproductor;
@@ -154,6 +160,7 @@ export function crearMotorExpoAudio(): MotorDeAudio {
       reproductor?.release();
       reproductor = undefined;
       desuscribir = undefined;
+      uriActual = "";
       activo = false;
       reproduciendo = false;
     },

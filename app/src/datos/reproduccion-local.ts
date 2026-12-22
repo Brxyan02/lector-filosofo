@@ -1,51 +1,48 @@
+import type { PlanLectura } from "@lector/contratos";
 import type { ClienteApi } from "../api";
-import type { CapituloLocal, RepositorioBiblioteca } from "../dominio/biblioteca";
-import type { AudioLocal } from "../dominio/reproductor";
+import type { RepositorioBiblioteca } from "../dominio/biblioteca";
+import type { RepositorioBloques } from "../dominio/descargas-bloques";
+import type { ParteDeTexto } from "../dominio/reproductor";
 
-type ConsultaCapitulos = Pick<ClienteApi, "listarCapitulos">;
+type ConsultaLectura = Pick<ClienteApi, "planLectura" | "listarCapitulos">;
 
-async function recuperarCapitulos(libroId: string, biblioteca: RepositorioBiblioteca, api: ConsultaCapitulos | null) {
-  const locales = await biblioteca.listarCapitulos(libroId);
-  if (api === null || (locales.length > 0 && !locales.some((capitulo) => capitulo.estadoNarracion === "terminado" && capitulo.parrafos.length === 0))) {
-    return locales;
-  }
-  const remotos = await api.listarCapitulos(libroId).catch(() => []);
-  for (const remoto of remotos) {
-    if (remoto.libroId !== libroId) continue;
-    const local = await biblioteca.obtenerCapitulo(remoto.id);
-    if (local === null) await biblioteca.guardarCapitulo({ ...remoto, estadoNarracion: null });
-    else if (local.libroId === libroId && local.parrafos.length === 0 && remoto.parrafos.length > 0) {
-      await biblioteca.guardarCapitulo({ ...local, parrafos: remoto.parrafos });
+async function obtenerPlan(libroId: string, bloques: RepositorioBloques, api: ConsultaLectura | null): Promise<PlanLectura | null> {
+  if (api !== null) {
+    try {
+      const plan = await api.planLectura(libroId);
+      await bloques.guardarPlan(plan);
+      return plan;
+    } catch {
+      return bloques.obtenerPlan(libroId);
     }
   }
-  return biblioteca.listarCapitulos(libroId);
+  return bloques.obtenerPlan(libroId);
 }
 
-export async function leerLibroParaReproducir(libroId: string, biblioteca: RepositorioBiblioteca, api: ConsultaCapitulos | null) {
+async function obtenerTextos(
+  libroId: string, plan: PlanLectura, biblioteca: RepositorioBiblioteca, api: ConsultaLectura | null,
+): Promise<ParteDeTexto[]> {
+  const necesarias = new Set(plan.secciones.map((seccion) => seccion.capituloId));
+  let locales = await biblioteca.listarCapitulos(libroId);
+  const faltan = [...necesarias].some((id) => (locales.find((capitulo) => capitulo.id === id)?.parrafos.length ?? 0) === 0);
+  if (faltan && api !== null) {
+    const remotos = await api.listarCapitulos(libroId).catch(() => []);
+    for (const remoto of remotos) {
+      if (remoto.libroId === libroId) await biblioteca.guardarMetadatosCapitulo(remoto);
+    }
+    locales = await biblioteca.listarCapitulos(libroId);
+  }
+  return locales.filter((capitulo) => necesarias.has(capitulo.id))
+    .map((capitulo) => ({ id: capitulo.id, titulo: capitulo.titulo, parrafos: capitulo.parrafos }));
+}
+
+export async function leerLibroParaReproducir(
+  libroId: string, biblioteca: RepositorioBiblioteca & RepositorioBloques, api: ConsultaLectura | null,
+) {
   const [libro, avance] = await Promise.all([biblioteca.obtenerLibro(libroId), biblioteca.obtenerAvance(libroId)]);
   if (libro === null) return null;
-  const locales = await recuperarCapitulos(libroId, biblioteca, api);
-  const capitulos = locales.filter((capitulo) => capitulo.incluido || capitulo.id === avance?.capituloId);
-  const inicial = elegirCapituloInicial(capitulos, avance?.capituloId);
-  return { libro, avance, capitulos, capituloInicial: inicial?.id };
-}
-
-function elegirCapituloInicial(capitulos: readonly CapituloLocal[], id?: string) {
-  return capitulos.find((capitulo) => capitulo.id === id)
-    ?? capitulos.find((capitulo) => capitulo.estadoNarracion === "terminado")
-    ?? capitulos.at(0);
-}
-
-export async function leerAudioGuardado(biblioteca: RepositorioBiblioteca, capituloId: string): Promise<AudioLocal | null> {
-  const descargas = await biblioteca.listarDescargas(capituloId);
-  for (const descarga of descargas) {
-    if (descarga.estado === "guardada" && descarga.archivoLocal !== null && descarga.audio !== undefined) {
-      return {
-        uri: descarga.archivoLocal,
-        duracion: descarga.audio.duracionTotal,
-        duracionesParrafos: descarga.audio.duracionesParrafos,
-      };
-    }
-  }
-  return null;
+  const plan = await obtenerPlan(libroId, biblioteca, api);
+  if (plan === null) return { libro, avance, plan: null, partes: [] };
+  const partes = await obtenerTextos(libroId, plan, biblioteca, api);
+  return { libro, avance, plan, partes };
 }
