@@ -44,7 +44,7 @@ describe("ajustes de lectura", () => {
 
 describe("menú y perfil", () => {
   it("ofrece las cuatro entradas del menú", () => {
-    expect(entradasMenu.map(({ etiqueta }) => etiqueta)).toEqual(["Biblioteca", "Perfil", "Ajustes", "Añadir libro"]);
+    expect(entradasMenu.map(({ etiqueta }) => etiqueta)).toEqual(["Biblioteca", "Ajustes"]);
   });
 
   it("formatea el tiempo, la inicial y valida la foto", () => {

@@ -83,9 +83,9 @@ export function construirLineaDeTiempo(plan: PlanLectura): LineaDeTiempo {
   const partes: ParteDeLinea[] = [];
   const cortes: number[] = [];
   let acumulado = 0;
-  const secciones = plan.secciones.toSorted((a, b) => a.orden - b.orden);
+  const secciones = [...plan.secciones].sort((a, b) => a.orden - b.orden);
   for (const seccion of secciones) {
-    const bloques = seccion.bloques.toSorted((a, b) => a.orden - b.orden);
+    const bloques = [...seccion.bloques].sort((a, b) => a.orden - b.orden);
     if (bloques.length === 0) continue;
     const indice = partes.length;
     const inicioParte = acumulado;

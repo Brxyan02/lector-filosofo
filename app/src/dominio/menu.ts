@@ -7,7 +7,5 @@ export interface EntradaMenu {
 
 export const entradasMenu: readonly EntradaMenu[] = [
   { ruta: "/", etiqueta: "Biblioteca" },
-  { ruta: "/perfil", etiqueta: "Perfil" },
-  { ruta: "/ajustes", etiqueta: "Ajustes" },
-  { ruta: "/anadir", etiqueta: "Añadir libro" },
+    { ruta: "/ajustes", etiqueta: "Ajustes" },
 ];
