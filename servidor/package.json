@@ -1,0 +1,14 @@
+{
+  "name": "@lector/servidor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@lector/contratos": "workspace:*",
+    "fastify": "^5.12.10"
+  }
+}

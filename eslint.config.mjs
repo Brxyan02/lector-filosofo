@@ -53,4 +53,22 @@ export default defineConfig(
       "no-eval": "error",
     },
   },
+  {
+    files: ["servidor/src/*/dominio/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: ["**/aplicacion/**", "**/infraestructura/**", "fastify", "node:*"] },
+      ],
+    },
+  },
+  {
+    files: ["servidor/src/*/{dominio,aplicacion,infraestructura}/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: ["../../*/dominio/**", "../../*/aplicacion/**", "../../*/infraestructura/**"] },
+      ],
+    },
+  },
 );
