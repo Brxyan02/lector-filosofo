@@ -11,8 +11,10 @@ Proyecto de portafolio: debe poder demostrarse en un celular real, sin pagar ser
 - Biblioteca de libros con el avance de cada uno.
 - Añadir un libro desde un PDF con texto seleccionable.
 - Limpieza automática del texto: quitar encabezados, pies, números de página y unir renglones cortados.
-- Revisar el texto limpio por capítulos antes de generar audio.
-- Elegir qué capítulos narrar.
+- Elegir en Ajustes, de forma global, qué partes se leen además del contenido principal (prefacio, prólogo, introducción, notas, agradecimientos y otros).
+- Generación por adelantado configurable: el PC genera el audio por bloques por delante del punto de escucha.
+- Menú lateral, biblioteca en cuadrícula con favoritos y libros en escucha, portadas y perfil local con estadísticas.
+- Barra de progreso con cortes entre partes y tramos aún no generados.
 - Narración con una voz de IA ejecutada en el PC. Una sola voz al inicio; la lista de voces queda preparada para añadir más.
 - Descargar el audio al celular y escucharlo sin el PC.
 - Reproductor con pausa, saltos, velocidad, recordar la posición y texto resaltado por párrafo.
@@ -60,7 +62,8 @@ Proyecto de portafolio: debe poder demostrarse en un celular real, sin pagar ser
 5. `05-biblioteca`: libros, capítulos y avance.
 6. `06-reproductor`: reproducción, posición y pantalla bloqueada.
 7. `07-interfaz`: pantallas, temas y navegación.
+8. `08-tecnologia`: stack, base de datos y API.
 
 ## Pantallas
 
-Biblioteca, añadir libro, revisar texto, reproductor y ajustes.
+Biblioteca (con menú lateral), añadir libro, perfil, reproductor y ajustes. No hay pantalla de revisión de texto: la limpieza es interna.

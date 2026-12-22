@@ -2,7 +2,7 @@
 
 ## Propósito
 
-Convertir el texto crudo en texto limpio dividido en capítulos y párrafos, dejando solo el contenido principal del libro. Usa reglas propias, sin IA.
+Convertir el texto crudo en texto limpio dividido en capítulos y párrafos, y clasificar cada parte por tipo. Es un proceso interno: el usuario no revisa el texto. Qué partes se leen lo deciden los ajustes globales de lectura (ver `04-narracion`). Usa reglas propias, sin IA.
 
 ## Reglas de negocio
 
@@ -30,7 +30,7 @@ Convertir el texto crudo en texto limpio dividido en capítulos y párrafos, dej
 10. Se marcan como `omitido` y no se narran por defecto: portada, créditos y derechos, dedicatoria, índice, prefacio, prólogo, introducción, nota del editor o del traductor, agradecimientos, bibliografía, notas, apéndices y "sobre el autor".
 11. Se detectan porque el título de la sección empieza por esas palabras ("Prólogo a la primera edición", "Nota al texto"), sin importar mayúsculas ni tildes, y por estar antes del primer capítulo de contenido. La sección omitida incluye los títulos diminutos (menos de 600 caracteres, p. ej. el autor del prólogo) que le siguen hasta el siguiente capítulo de contenido.
 12. El epílogo no se omite.
-13. El usuario ve lo omitido en la revisión y puede incluirlo o excluir cualquier otro capítulo con un toque.
+13. Cada capítulo recibe un tipo: `contenido`, `prefacio`, `prologo`, `introduccion`, `nota` (nota del editor, del traductor, al texto, notas finales), `agradecimientos` u `otro` (portada, créditos, dedicatoria, índice, bibliografía, apéndice, sobre el autor). Solo el contenido principal es `contenido`. El usuario decide en Ajustes, de forma global, qué tipos se leen.
 
 ### Texto narrable
 
