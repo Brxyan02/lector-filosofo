@@ -23,4 +23,4 @@ export const colores = {
   },
 };
 
-export const medidas = { zonaTactil: 48, margen: 20, espacio: 12, radio: 12 };
+export const medidas = { zonaTactil: 48, margen: 20, espacio: 12, radio: 12, pildora: 999, tamanoIcono: 24 };
