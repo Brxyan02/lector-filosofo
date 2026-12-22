@@ -1,0 +1,106 @@
+# 08 — Tecnología
+
+## Propósito
+
+Fijar el stack, la base de datos, el formato de audio y la API entre celular y servidor, para que las specs de los módulos se implementen sin ambigüedad.
+
+## Stack
+
+| Parte | Elección | Motivo |
+|---|---|---|
+| Lenguaje | TypeScript estricto en todo, salvo el motor de voz | Un solo lenguaje y tipos compartidos |
+| Gestor | pnpm con workspaces: `app/`, `servidor/`, `contratos/` | Un repositorio, tres paquetes |
+| Servidor | Node 24 con Fastify, ejecutando TypeScript directamente | Sin paso de compilación |
+| Validación | Zod, en `contratos/`, para toda entrada externa | Los mismos esquemas en celular y servidor |
+| Extracción de PDF | `pdfjs-dist` | Da texto, posición y tamaño de letra por línea |
+| Motor de voz | Qwen3-TTS 0,6B en Python, proceso local aparte | Decidido tras las pruebas |
+| Audio | `ffmpeg` del PC para unir y comprimir a AAC en `.m4a` | Formato que Android reproduce sin más |
+| App | React Native con Expo, compilación de desarrollo, nunca Expo Go | Decidido en `00-alcance` |
+| Navegación | Expo Router | Rutas por archivos |
+| Pruebas | Vitest; el celular real con el MCP del móvil | Decidido en `00-alcance` |
+
+La versión exacta de cada librería de Expo se confirma contra la documentación de su SDK al instalarla.
+
+## Base de datos
+
+### Servidor: SQLite
+- Un archivo local en `servidor/datos/`, fuera del repositorio.
+- Se usa el módulo SQLite que trae Node 24, sin dependencia nativa que compilar.
+- Guarda dispositivos vinculados, libros, capítulos, párrafos, voces, trabajos de narración y narraciones.
+- Las migraciones son archivos SQL numerados que se aplican en orden al arrancar. Cada una corre en una transacción.
+- Toda consulta es parametrizada.
+- Los PDF, los audios y las muestras de voz son archivos en disco, referenciados desde la base. Nunca van dentro de ella.
+
+### Celular: SQLite local
+- Guarda libros, capítulos, descargas y avance, según `05-biblioteca`.
+- Los audios descargados son archivos del almacenamiento privado de la app.
+- La credencial de vinculación va en el almacenamiento seguro del sistema, no en la base.
+
+## Carpeta de datos del servidor
+
+```
+servidor/datos/
+  base.sqlite
+  libros/<id>/original.pdf
+  libros/<id>/capitulos/<n>.m4a
+  voces/<id>/referencia.wav
+```
+
+Ruta configurable con la variable `DATOS`. Todo lo de esta carpeta está ignorado por git.
+
+## Arquitectura del servidor
+
+Un contexto por módulo, cada uno con `dominio/`, `aplicacion/` e `infraestructura/`, según el `AGENTS.md`:
+
+| Contexto | Spec |
+|---|---|
+| `vinculacion` | 01 |
+| `documentos` | 02 |
+| `limpieza` | 03 |
+| `narracion` | 04 |
+
+La biblioteca, el reproductor y la interfaz son de la app. Un contexto solo usa a otro a través de su `index.ts`.
+
+## Motor de voz
+
+- El servidor lanza un programa Python por trabajo y le habla por la entrada y salida estándar con líneas JSON. Nunca se pasa texto en la línea de comandos.
+- El programa carga el modelo una vez, recibe párrafos y devuelve la ruta del audio de cada uno.
+- Un fallo del motor nunca tumba el servidor.
+
+## API entre celular y servidor
+
+Todas, salvo la vinculación y la salud, exigen la credencial. Cuerpos y respuestas en JSON validado con Zod.
+
+| Ruta | Para qué | Spec |
+|---|---|---|
+| `GET /salud` | Comprobar que el servidor está activo | base |
+| `POST /vinculacion` | Cambiar un código por una credencial | 01 |
+| `POST /libros` | Subir un PDF | 02 |
+| `GET /libros` y `GET /libros/:id` | Ver libros y su estado | 02 |
+| `GET /libros/:id/capitulos` | Capítulos con su texto limpio y si están omitidos | 03 |
+| `PATCH /capitulos/:id` | Incluir o excluir un capítulo | 03 |
+| `DELETE /libros/:id` | Borrar un libro | 05 |
+| `GET /voces` | Lista de voces | 04 |
+| `POST /narraciones` | Pedir narrar un capítulo con una voz | 04 |
+| `GET /narraciones/:id` | Estado y avance del trabajo | 04 |
+| `DELETE /narraciones/:id` | Cancelar un trabajo | 04 |
+| `GET /narraciones/:id/audio` | Descargar el audio, con soporte para reanudar | 05 |
+
+## Reglas
+
+1. El servidor escucha solo en la red local y el puerto es configurable.
+2. Cada petición valida su entrada en el borde; lo que no cumple el esquema se rechaza con 400.
+3. Los errores responden con un código y un mensaje corto, sin trazas ni rutas internas.
+4. Las claves y credenciales nunca viajan en la URL ni se guardan en logs.
+5. Ninguna clave de servicio externo existe en el proyecto: no hay servicios de pago.
+6. Toda librería nueva pasa por la auditoría de dependencias antes de entrar.
+
+## Criterios de aceptación
+
+1. Dado un servidor recién instalado, cuando arranca, entonces crea su base y aplica las migraciones sin intervención.
+2. Dada una migración fallida, entonces la base queda como estaba antes.
+3. Dada una ruta con credencial inválida, entonces responde 401 sin datos.
+4. Dado un cuerpo que incumple el esquema, entonces responde 400.
+5. Dado un error interno, entonces la respuesta no contiene rutas del disco ni trazas.
+6. Dado el motor de voz caído, entonces el servidor sigue respondiendo y el trabajo queda `fallido`.
+7. Dado el repositorio, entonces no contiene PDF, audios, muestras de voz ni la base de datos.
