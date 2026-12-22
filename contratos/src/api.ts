@@ -6,8 +6,7 @@ const textoSinControl = (maximo: number) =>
     .string()
     .min(1)
     .max(maximo)
-    // eslint-disable-next-line no-control-regex
-    .regex(/^[^\u0000-\u001f\u007f]+$/);
+    .regex(/^\P{Cc}+$/u);
 
 export const codigoVinculacion = z.string().regex(/^\d{6}$/);
 
