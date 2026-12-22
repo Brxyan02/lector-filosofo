@@ -6,6 +6,7 @@ import {
   cargarConfiguracion,
   instalarAutenticacion,
   instalarManejoDeErrores,
+  instalarSoloRedLocal,
   type BaseDeDatos,
   type Configuracion,
   type Contexto,
@@ -28,6 +29,7 @@ export function crearServidor(opciones: OpcionesServidor = {}) {
 
   const servidor = Fastify({ logger: false, bodyLimit: 1024 * 1024 });
   instalarManejoDeErrores(servidor);
+  instalarSoloRedLocal(servidor);
   instalarAutenticacion(
     servidor,
     contextos.flatMap((contexto) => contexto.crearVerificador?.(dependencias) ?? []),
