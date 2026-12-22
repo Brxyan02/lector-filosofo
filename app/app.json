@@ -39,7 +39,10 @@
           "imageWidth": 76
         }
       ],
-      "expo-build-properties"
+      "expo-build-properties",
+      "expo-sqlite",
+      "expo-audio",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true
