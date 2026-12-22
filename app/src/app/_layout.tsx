@@ -16,7 +16,7 @@ function Navegacion() {
       }}>
         <Stack.Screen name="index" options={{ title: "Biblioteca" }} />
         <Stack.Screen name="anadir" options={{ title: "Añadir libro" }} />
-        <Stack.Screen name="revisar/[libroId]" options={{ title: "Revisar texto" }} />
+        <Stack.Screen name="perfil" options={{ title: "Perfil" }} />
         <Stack.Screen name="reproductor/[libroId]" options={{ title: "Reproductor" }} />
         <Stack.Screen name="ajustes" options={{ title: "Ajustes" }} />
       </Stack>

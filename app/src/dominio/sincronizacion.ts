@@ -14,10 +14,35 @@ export async function guardarCapitulos(
   }
 }
 
+export interface LimpiezaLibro {
+  borrar(narracionId: string): Promise<void>;
+}
+
+export async function olvidarLibro(biblioteca: RepositorioBiblioteca, descargas: LimpiezaLibro, libroId: string) {
+  for (const capitulo of await biblioteca.listarCapitulos(libroId)) {
+    for (const descarga of await biblioteca.listarDescargas(capitulo.id)) await descargas.borrar(descarga.narracionId);
+  }
+  await biblioteca.borrarLibro(libroId);
+}
+
+export interface OpcionesSincronizacion {
+  signal?: AbortSignal;
+  alEliminar?: (libroId: string) => Promise<void>;
+  descargas?: LimpiezaLibro;
+}
+
 export async function sincronizarBiblioteca(
   api: Pick<ClienteApi, "listarLibros" | "listarCapitulos">, biblioteca: RepositorioBiblioteca, signal?: AbortSignal,
+  { alEliminar, descargas }: Omit<OpcionesSincronizacion, "signal"> = {},
 ) {
   const libros = await api.listarLibros();
+  if (signal?.aborted) return;
+  const vigentes = new Set(libros.map((libro) => libro.id));
+  for (const local of await biblioteca.listarLibros()) {
+    if (vigentes.has(local.id)) continue;
+    await olvidarLibro(biblioteca, descargas ?? { borrar: () => Promise.resolve() }, local.id);
+    await alEliminar?.(local.id);
+  }
   const fallos: unknown[] = [];
   for (const libro of libros) {
     if (signal?.aborted) return;
@@ -35,16 +60,12 @@ export async function sincronizarBiblioteca(
 }
 
 export async function borrarLibro(
-  api: Pick<ClienteApi, "borrarLibro">, biblioteca: RepositorioBiblioteca,
-  descargas: { borrar(narracionId: string): Promise<void> }, libroId: string,
+  api: Pick<ClienteApi, "borrarLibro">, biblioteca: RepositorioBiblioteca, descargas: LimpiezaLibro, libroId: string,
 ) {
   try {
     await api.borrarLibro(libroId);
   } catch (error) {
     if (!(error instanceof ErrorApi && error.estado === 404 && error.codigo === "no-encontrado" && error.message === "Libro no encontrado")) throw error;
   }
-  for (const capitulo of await biblioteca.listarCapitulos(libroId)) {
-    for (const descarga of await biblioteca.listarDescargas(capitulo.id)) await descargas.borrar(descarga.narracionId);
-  }
-  await biblioteca.borrarLibro(libroId);
+  await olvidarLibro(biblioteca, descargas, libroId);
 }

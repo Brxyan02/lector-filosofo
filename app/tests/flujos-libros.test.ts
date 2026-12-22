@@ -5,10 +5,9 @@ import { crearRepositorioMemoria } from "../src/datos/memoria";
 import { crearArchivosAudioMemoria } from "../src/datos/archivos-audio-memoria";
 import { borrarLibro, sincronizarBiblioteca } from "../src/dominio/sincronizacion";
 import { crearGestorDescargas } from "../src/dominio/descargas";
-import { esperarRevision, maximoBytesPdf, mensajeError, validarPdfSeleccionado } from "../src/dominio/importacion";
-import { crearRevision, estimarMinutosNarracion } from "../src/dominio/revision";
+import { esperarProcesamiento, maximoBytesPdf, mensajeError, resultadoImportacion, validarPdfSeleccionado } from "../src/dominio/importacion";
 
-const libro: Libro = { id: "libro", titulo: "Un libro", estado: "por-revisar", motivoError: null, paginas: 10, creado: "2026-01-01" };
+const libro: Libro = { id: "libro", titulo: "Un libro", estado: "listo", motivoError: null, paginas: 10, creado: "2026-01-01" };
 const capitulo = { id: "capitulo", libroId: libro.id, titulo: "Capítulo I", orden: 0, incluido: true, motivoOmitido: null, parrafos: ["a".repeat(180)] };
 const trabajo: TrabajoNarracion = {
   id: "narracion", capituloId: capitulo.id, vozId: "voz", estado: "terminado",
@@ -34,22 +33,29 @@ describe("importación", () => {
   it("termina al recibir el resultado y explica los rechazos", async () => {
     const rechazado: Libro = { ...libro, estado: "con-error", motivoError: "PDF sin texto seleccionable" };
     const obtenerLibro = vi.fn().mockResolvedValueOnce({ ...libro, estado: "procesando" }).mockResolvedValue(rechazado);
-    await expect(esperarRevision({ obtenerLibro }, libro.id, { intervaloMs: 1 })).resolves.toEqual(rechazado);
+    await expect(esperarProcesamiento({ obtenerLibro }, libro.id, { intervaloMs: 1 })).resolves.toEqual(rechazado);
     expect(obtenerLibro).toHaveBeenCalledTimes(2);
     expect(mensajeError(new ErrorApi("pdf-demasiado-grande", ""))).toMatch(/50 MB/);
+  });
+
+  it("trata como éxito un libro listo o por revisar y muestra el motivo de un rechazo", () => {
+    expect(resultadoImportacion(libro)).toEqual({ tipo: "listo" });
+    expect(resultadoImportacion({ ...libro, estado: "por-revisar" })).toEqual({ tipo: "listo" });
+    const rechazo = resultadoImportacion({ ...libro, estado: "con-error", motivoError: "PDF sin texto seleccionable" });
+    expect(rechazo.tipo === "rechazado" && rechazo.mensaje).toMatch(/escaneado/);
   });
 
   it("cancela y limita incluso una consulta que no contesta", async () => {
     const obtenerLibro = () => new Promise<Libro>(() => undefined);
     const control = new AbortController();
-    const cancelable = esperarRevision({ obtenerLibro }, libro.id, { signal: control.signal });
+    const cancelable = esperarProcesamiento({ obtenerLibro }, libro.id, { signal: control.signal });
     control.abort(new Error("Cancelado"));
     await expect(cancelable).rejects.toThrow("Cancelado");
-    await expect(esperarRevision({ obtenerLibro }, libro.id, { limiteMs: 1 })).rejects.toThrow(/Biblioteca/);
+    await expect(esperarProcesamiento({ obtenerLibro }, libro.id, { limiteMs: 1 })).rejects.toThrow(/Biblioteca/);
   });
 });
 
-describe("biblioteca y revisión", () => {
+describe("biblioteca", () => {
   it("sincroniza los capítulos sin perder la narración o la posición local", async () => {
     const biblioteca = await preparar();
     await biblioteca.guardarCapitulo({ ...capitulo, estadoNarracion: "terminado", trabajo });
@@ -62,35 +68,27 @@ describe("biblioteca y revisión", () => {
     expect(await biblioteca.obtenerCapitulo(capitulo.id)).toMatchObject({ trabajo });
   });
 
-  it("encola solo capítulos incluidos que todavía necesitan audio, y guarda los resultados del sondeo", async () => {
+  it("al sincronizar elimina los libros que ya no están en el servidor", async () => {
     const biblioteca = await preparar();
-    await biblioteca.guardarCapitulo({ ...capitulo, id: "omitido", orden: 1, incluido: false, estadoNarracion: null });
-    const crearNarracion = vi.fn().mockResolvedValue({ ...trabajo, estado: "en-cola", audio: null, parrafosHechos: 0 });
-    const obtenerNarracion = vi.fn().mockResolvedValue(trabajo);
-    const revision = crearRevision({ crearNarracion, obtenerNarracion, cancelarNarracion: vi.fn(), establecerInclusion: vi.fn() }, biblioteca);
-    expect(estimarMinutosNarracion([capitulo])).toBe(1);
-    await revision.narrar(libro.id, "voz");
-    await revision.narrar(libro.id, "voz");
-    expect(crearNarracion).toHaveBeenCalledTimes(1);
-    await revision.consultarTrabajos(libro.id);
-    expect(obtenerNarracion).toHaveBeenCalledWith(trabajo.id, undefined);
-    expect(await biblioteca.obtenerCapitulo(capitulo.id)).toMatchObject({ estadoNarracion: "terminado", trabajo });
-    expect(await biblioteca.obtenerDescarga(trabajo.id)).toMatchObject({ estado: "pendiente", audio: trabajo.audio });
+    await biblioteca.guardarLibro({ ...libro, id: "otro", titulo: "Otro" });
+    await biblioteca.guardarCapitulo({ ...capitulo, id: "capitulo-otro", libroId: "otro", estadoNarracion: null });
+    await biblioteca.guardarDescarga({ narracionId: "n-otro", capituloId: "capitulo-otro", archivoLocal: null, estado: "pendiente", bytes: 3 });
+    const borrar = vi.fn().mockResolvedValue(undefined);
+    const alEliminar = vi.fn().mockResolvedValue(undefined);
+    await sincronizarBiblioteca({
+      listarLibros: () => Promise.resolve([libro]), listarCapitulos: () => Promise.resolve([capitulo]),
+    }, biblioteca, undefined, { descargas: { borrar }, alEliminar });
+    expect((await biblioteca.listarLibros()).map((valor) => valor.id)).toEqual([libro.id]);
+    expect(borrar).toHaveBeenCalledWith("n-otro");
+    expect(alEliminar).toHaveBeenCalledWith("otro");
   });
 
-  it("refleja la cancelación y actualiza la inclusión aunque PATCH no devuelva cuerpo", async () => {
+  it("no borra nada local si el servidor no responde", async () => {
     const biblioteca = await preparar();
-    const enCola: TrabajoNarracion = { ...trabajo, estado: "en-cola", audio: null };
-    await biblioteca.guardarCapitulo({ ...capitulo, trabajo: enCola, estadoNarracion: "en-cola" });
-    const revision = crearRevision({
-      crearNarracion: vi.fn(), obtenerNarracion: vi.fn().mockResolvedValue({ ...enCola, estado: "cancelado" }),
-      cancelarNarracion: vi.fn().mockResolvedValue(undefined), establecerInclusion: vi.fn().mockResolvedValue(undefined),
-    }, biblioteca);
-    await revision.cancelar(trabajo.id, capitulo.id);
-    await revision.incluir(capitulo.id, false);
-    expect(await biblioteca.obtenerCapitulo(capitulo.id)).toMatchObject({
-      estadoNarracion: "cancelado", incluido: false, motivoOmitido: "Excluido en la revisión",
-    });
+    await expect(sincronizarBiblioteca({
+      listarLibros: () => Promise.reject(new Error("Sin conexión")), listarCapitulos: vi.fn(),
+    }, biblioteca)).rejects.toThrow();
+    expect(await biblioteca.listarLibros()).toHaveLength(1);
   });
 
   it("borra libro, archivos y avance solo cuando el servidor confirma", async () => {
