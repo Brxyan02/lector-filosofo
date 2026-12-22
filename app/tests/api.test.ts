@@ -6,7 +6,9 @@ const credencial = ["valor", "ficticio"].join("-");
 const libro = { id: "l1", titulo: "Ejemplo", estado: "procesando", motivoError: null, paginas: 0, creado: "2026-01-01" };
 const capitulo = { id: "c1", libroId: "l1", titulo: "Capítulo uno", orden: 0, incluido: true, motivoOmitido: null, parrafos: ["Texto"] };
 const voz = { id: "v1", nombre: "Voz de ejemplo", idioma: "es" };
-const trabajo = { id: "n1", capituloId: "c1", vozId: "v1", estado: "en-cola", parrafosHechos: 0, parrafosTotales: 1, motivoFallo: null, audio: null };
+const ajustes = {
+  leerPrefacio: false, leerPrologo: true, leerIntroduccion: false, leerNotas: false, leerAgradecimientos: false, leerOtros: false, adelanto: 3,
+};
 
 describe("cliente HTTP", () => {
   it("implementa las rutas JSON y no envía cabecera a las rutas públicas", async () => {
@@ -16,11 +18,9 @@ describe("cliente HTTP", () => {
       .mockResolvedValueOnce(Response.json([libro]))
       .mockResolvedValueOnce(Response.json(libro))
       .mockResolvedValueOnce(Response.json([capitulo]))
-      .mockResolvedValueOnce(Response.json(capitulo))
       .mockResolvedValueOnce(Response.json([voz]))
-      .mockResolvedValueOnce(Response.json(trabajo, { status: 202 }))
-      .mockResolvedValueOnce(Response.json(trabajo))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json(ajustes))
+      .mockResolvedValueOnce(Response.json(ajustes))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
     const api = crearClienteApi({ direccion, credencial, transporte });
     expect(await api.salud()).toEqual({ estado: "activo" });
@@ -28,18 +28,15 @@ describe("cliente HTTP", () => {
     expect(await api.listarLibros()).toEqual([libro]);
     expect(await api.obtenerLibro("l1")).toEqual(libro);
     expect(await api.listarCapitulos("l1")).toEqual([capitulo]);
-    expect(await api.actualizarCapitulo("c1", { incluido: true })).toEqual(capitulo);
     expect(await api.listarVoces()).toEqual([voz]);
-    expect(await api.crearNarracion({ capituloId: "c1", vozId: "v1" })).toEqual(trabajo);
-    expect(await api.obtenerNarracion("n1")).toEqual(trabajo);
-    await api.cancelarNarracion("n1");
+    expect(await api.ajustes()).toEqual(ajustes);
+    expect(await api.guardarAjustes(ajustes)).toEqual(ajustes);
     await api.borrarLibro("l1");
     expect(transporte.mock.calls.map(([url, opciones]) => [url, opciones.method ?? "GET"])).toEqual([
       [direccion + "/salud", "GET"], [direccion + "/vinculacion", "POST"], [direccion + "/libros", "GET"],
       [direccion + "/libros/l1", "GET"], [direccion + "/libros/l1/capitulos", "GET"],
-      [direccion + "/capitulos/c1", "PATCH"], [direccion + "/voces", "GET"],
-      [direccion + "/narraciones", "POST"], [direccion + "/narraciones/n1", "GET"],
-      [direccion + "/narraciones/n1", "DELETE"], [direccion + "/libros/l1", "DELETE"],
+      [direccion + "/voces", "GET"], [direccion + "/ajustes", "GET"], [direccion + "/ajustes", "PUT"],
+      [direccion + "/libros/l1", "DELETE"],
     ]);
     expect(new Headers(transporte.mock.calls[0]?.[1]?.headers).has("Authorization")).toBe(false);
     expect(new Headers(transporte.mock.calls[1]?.[1]?.headers).has("Authorization")).toBe(false);
@@ -61,13 +58,31 @@ describe("cliente HTTP", () => {
     expect(transporte).toHaveBeenCalledTimes(1);
   });
 
-  it("admite una confirmación de inclusión sin cuerpo", async () => {
+  it("valida los ajustes de lectura y admite una confirmación sin cuerpo", async () => {
     const transporte = vi.fn<TransporteHttp>().mockResolvedValue(new Response(null, { status: 204 }));
     const api = crearClienteApi({ direccion, credencial, transporte });
-    await expect(api.establecerInclusion("c1", { incluido: false })).resolves.toBeUndefined();
-    expect(transporte.mock.calls[0]).toEqual([direccion + "/capitulos/c1", expect.objectContaining({
-      method: "PATCH", body: JSON.stringify({ incluido: false }),
+    await expect(api.guardarAjustes(ajustes)).resolves.toEqual(ajustes);
+    expect(transporte.mock.calls[0]).toEqual([direccion + "/ajustes", expect.objectContaining({
+      method: "PUT", body: JSON.stringify(ajustes),
     })]);
+    await expect(api.guardarAjustes({ ...ajustes, adelanto: 11 })).rejects.toMatchObject({ codigo: "SOLICITUD_INVALIDA" });
+    expect(transporte).toHaveBeenCalledTimes(1);
+  });
+
+  it("descarga una portada JPEG y rechaza contenido que no lo es o es demasiado grande", async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const cabeceras = { "Content-Type": "image/jpeg" };
+    const transporte = vi.fn<TransporteHttp>()
+      .mockResolvedValueOnce(new Response(jpeg, { headers: cabeceras }))
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3, 4]), { headers: cabeceras }))
+      .mockResolvedValueOnce(new Response(jpeg, { headers: { "Content-Type": "text/html" } }))
+      .mockResolvedValueOnce(Response.json({ codigo: "no-encontrado", mensaje: "Sin portada" }, { status: 404 }));
+    const api = crearClienteApi({ direccion, credencial, transporte });
+    expect(await api.descargarPortada("l1")).toEqual(jpeg);
+    expect(transporte.mock.calls[0]?.[0]).toBe(direccion + "/libros/l1/portada");
+    await expect(api.descargarPortada("l1")).rejects.toMatchObject({ codigo: "RESPUESTA_INVALIDA" });
+    await expect(api.descargarPortada("l1")).rejects.toMatchObject({ codigo: "RESPUESTA_INVALIDA" });
+    await expect(api.descargarPortada("l1")).rejects.toMatchObject({ estado: 404 });
   });
 
   it("cancela el sondeo y la solicitud aunque el transporte no conteste", async () => {

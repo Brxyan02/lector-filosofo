@@ -8,6 +8,7 @@ import type { RepositorioBloques } from "../dominio/descargas-bloques";
 import { preferenciaTema } from "../dominio/tema";
 import { enteroNoNegativo, identificador } from "../dominio/validacion";
 import { crearRepositorioBloquesSqlite } from "./bloques-sqlite";
+import { crearRepositorioInicioSqlite } from "./inicio-sqlite";
 import { migrar } from "./migraciones";
 
 const filaCapitulo = capitulo.extend({
@@ -157,7 +158,7 @@ export async function abrirDatos() {
   const base = await openDatabaseAsync("lector.sqlite");
   try {
     await migrar(base);
-    return crearRepositorioSqlite(base);
+    return { ...crearRepositorioSqlite(base), ...crearRepositorioInicioSqlite(base) };
   } catch (error) {
     await base.closeAsync();
     throw error;

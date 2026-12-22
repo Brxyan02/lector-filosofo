@@ -40,6 +40,12 @@ export function registrarRutasDocumentos(servidor: FastifyInstance, biblioteca: 
     if (libro === undefined) throw libroNoEncontrado();
     return libro;
   });
+  servidor.get("/libros/:id/portada", async (peticion, respuesta) => {
+    const { id } = parametrosLibro.parse(peticion.params);
+    const imagen = biblioteca.buscar(id) === undefined ? undefined : await biblioteca.leerPortada(id);
+    if (imagen === undefined) throw new ErrorDeNegocio(404, "no-encontrado", "Portada no encontrada");
+    return respuesta.header("content-type", "image/jpeg").header("cache-control", "private, max-age=86400").send(imagen);
+  });
   servidor.delete("/libros/:id", async (peticion, respuesta) => {
     const { id } = parametrosLibro.parse(peticion.params);
     if (!await biblioteca.borrar(id)) throw libroNoEncontrado();

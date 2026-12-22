@@ -6,6 +6,8 @@ import { abrirDatos } from "../datos/sqlite";
 import type { RepositorioBiblioteca } from "../dominio/biblioteca";
 import type { RepositorioBloques } from "../dominio/descargas-bloques";
 import { crearConexion, type EstadoConexion, type Preferencias, type VinculacionGuardada } from "../dominio/conexion";
+import type { RepositorioInicio } from "../dominio/inicio";
+import type { RepositorioPerfil } from "../dominio/perfil";
 import type { RepositorioPreferenciasReproduccion } from "../dominio/reproductor";
 import type { PreferenciaTema } from "../dominio/tema";
 
@@ -29,6 +31,8 @@ function iniciar() {
 interface Aplicacion {
   biblioteca: RepositorioBiblioteca;
   bloques: RepositorioBloques;
+  inicio: RepositorioInicio;
+  perfil: RepositorioPerfil;
   api: ClienteApi | null;
   vinculado: boolean;
   preferencias: Preferencias;
@@ -88,6 +92,8 @@ export function ProveedorAplicacion({ children }: { children: ReactNode }) {
     estado: "lista",
     biblioteca: carga.servicios.datos,
     bloques: carga.servicios.datos,
+    inicio: carga.servicios.datos,
+    perfil: carga.servicios.datos,
     preferencias: carga.preferencias,
     preferenciasReproduccion: carga.servicios.datos,
     vinculado: carga.conexion.vinculado,

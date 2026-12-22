@@ -5,13 +5,13 @@ import type { CapituloLimpio } from "../dominio/limpiar.ts";
 
 export function guardarCapitulos(base: BaseDeDatos, libroId: string, capitulos: readonly CapituloLimpio[]): void {
   const insertarCapitulo = base.prepare(
-    "INSERT INTO capitulos (id, libro_id, orden, titulo, incluido, motivo_omitido) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO capitulos (id, libro_id, orden, titulo, tipo, incluido, motivo_omitido) VALUES (?, ?, ?, ?, ?, ?, ?)",
   );
   const insertarParrafo = base.prepare("INSERT INTO parrafos (capitulo_id, orden, texto) VALUES (?, ?, ?)");
   enTransaccion(base, () => {
     for (const [orden, capitulo] of capitulos.entries()) {
       const id = randomUUID();
-      insertarCapitulo.run(id, libroId, orden, capitulo.titulo, Number(capitulo.incluido), capitulo.motivoOmitido);
+      insertarCapitulo.run(id, libroId, orden, capitulo.titulo, capitulo.tipo, Number(capitulo.incluido), capitulo.motivoOmitido);
       for (const [ordenParrafo, parrafo] of capitulo.parrafos.entries()) insertarParrafo.run(id, ordenParrafo, parrafo);
     }
   });
