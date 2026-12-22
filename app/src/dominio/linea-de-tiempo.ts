@@ -201,6 +201,31 @@ export function segmentosDeBarra(linea: LineaDeTiempo, posicion: number): Segmen
   return segmentos;
 }
 
+export interface TramoContinuo {
+  inicio: number;
+  fin: number;
+  clase: "reproducido" | "listo";
+}
+
+export function tramosContinuos(segmentos: readonly SegmentoDeBarra[]): TramoContinuo[] {
+  const resultado: TramoContinuo[] = [];
+  for (const segmento of segmentos) {
+    if (segmento.clase !== "reproducido" && segmento.clase !== "listo") continue;
+    if (segmento.fin <= segmento.inicio) continue;
+    const anterior = resultado.at(-1);
+    if (anterior?.clase === segmento.clase && anterior.fin === segmento.inicio) {
+      anterior.fin = segmento.fin;
+    } else {
+      resultado.push({ inicio: segmento.inicio, fin: segmento.fin, clase: segmento.clase });
+    }
+  }
+  return resultado;
+}
+
+export function duracionEstimada(linea: LineaDeTiempo): boolean {
+  return linea.tramos.some((tramo) => !tramo.real);
+}
+
 export function tramoSiguiente(linea: LineaDeTiempo, bloqueId: string): TramoBloque | undefined {
   const indice = linea.tramos.findIndex((tramo) => tramo.bloqueId === bloqueId);
   return indice < 0 ? undefined : linea.tramos.at(indice + 1);
