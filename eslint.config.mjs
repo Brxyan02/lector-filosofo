@@ -21,8 +21,19 @@ const noComments = {
   },
 };
 
+const commentRules = {
+  plugins: { local: { rules: { "no-comments": noComments } } },
+  rules: { "local/no-comments": "error" },
+};
+
 export default defineConfig(
-  { ignores: ["**/node_modules", "**/dist", "coverage"] },
+  { ignores: ["**/node_modules", "**/dist", "coverage", ".opencode", ".agents", ".claude"] },
+  {
+    files: ["**/*.{js,mjs,cjs}"],
+    extends: [js.configs.recommended],
+    ...commentRules,
+    rules: { ...commentRules.rules, "no-console": "error", eqeqeq: "error", "no-eval": "error" },
+  },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [

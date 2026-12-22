@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
     "secrets": "git ls-files -z | xargs -0 secretlint --no-glob",
-    "files": "sh scripts/guard-files.sh",
+    "files": "sh scripts/guard-files.sh && sh scripts/guard-comments.sh",
     "audit": "pnpm audit --audit-level=high",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm secrets && pnpm files",
     "prepare": "[ -n \"$CI\" ] || lefthook install"
