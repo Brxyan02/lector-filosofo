@@ -77,16 +77,16 @@ La subida (`POST /libros`) recibe el PDF en bruto con `Content-Type: application
 |---|---|---|
 | `GET /salud` | Comprobar que el servidor está activo | base |
 | `POST /vinculacion` | Cambiar un código por una credencial | 01 |
-| `POST /libros` | Subir un PDF | 02 |
+| `POST /libros` | Subir un PDF (cuerpo en bruto `application/pdf`, cabecera `X-Nombre-Archivo`) | 02 |
 | `GET /libros` y `GET /libros/:id` | Ver libros y su estado | 02 |
-| `GET /libros/:id/capitulos` | Capítulos con su texto limpio y si están omitidos | 03 |
-| `PATCH /capitulos/:id` | Incluir o excluir un capítulo | 03 |
+| `GET /libros/:id/portada` | Portada del libro; 404 si no hay | 05 |
+| `GET /libros/:id/capitulos` | Partes con su texto limpio y sus párrafos | 03 |
 | `DELETE /libros/:id` | Borrar un libro | 05 |
+| `GET /ajustes` y `PUT /ajustes` | Ajustes globales de lectura y adelanto | 04 |
 | `GET /voces` | Lista de voces | 04 |
-| `POST /narraciones` | Pedir narrar un capítulo con una voz | 04 |
-| `GET /narraciones/:id` | Estado y avance del trabajo | 04 |
-| `DELETE /narraciones/:id` | Cancelar un trabajo | 04 |
-| `GET /narraciones/:id/audio` | Descargar el audio, con soporte para reanudar | 05 |
+| `GET /libros/:id/lectura` | Plan de lectura: partes legibles y sus bloques | 04 |
+| `POST /libros/:id/escucha` | Informar el punto de escucha y activar el planificador | 04 |
+| `GET /bloques/:id/audio` | Descargar el audio de un bloque, con soporte de rangos | 04 |
 
 ## Reglas
 

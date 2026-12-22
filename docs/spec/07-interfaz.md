@@ -2,58 +2,53 @@
 
 ## Propósito
 
-Definir las cinco pantallas, la navegación y los temas, con una interfaz sencilla pensada para escuchar.
+Definir la navegación, las pantallas y los temas, con una interfaz sencilla pensada para escuchar.
 
 ## Reglas de negocio
 
-1. La app tiene cinco pantallas: Biblioteca, Añadir libro, Revisar texto, Reproductor y Ajustes.
-2. Hay tema claro y oscuro. Por defecto sigue al sistema, y el usuario puede fijarlo en Ajustes.
-3. La interfaz está en español.
-4. Cada pantalla muestra estados claros: cargando, vacío y error, con un mensaje que explique qué hacer.
-5. Los textos y los botones cumplen contraste mínimo AA y las zonas táctiles miden al menos 48 dp.
-6. Todo control tiene una etiqueta accesible para el lector de pantalla.
-7. Las acciones que borran algo piden confirmación.
+1. Hay un menú lateral (hamburguesa, a la izquierda) con: Biblioteca, Perfil, Ajustes y Añadir libro.
+2. Hay tema claro y oscuro, que por defecto sigue al sistema.
+3. La interfaz está en español. Cada pantalla muestra estados de carga, vacío y error con un mensaje que explique qué hacer.
+4. Contraste mínimo AA, zonas táctiles de al menos 48 dp y etiqueta accesible en todo control.
+5. Las acciones que borran algo piden confirmación.
+6. La limpieza del texto es interna: el usuario nunca revisa ni edita texto.
 
 ## Pantallas
 
-### Biblioteca
-- Lista de libros con título, capítulos narrados y avance.
-- Botón para añadir libro.
-- Estado vacío: invita a añadir el primer libro.
-- Un toque abre el libro en el reproductor, en su avance.
-- Si el celular no está vinculado, muestra el aviso para ir a Ajustes.
+### Biblioteca (inicio)
+- Sección "Escuchando ahora": libros con avance, ordenados por última escucha, con barra de avance.
+- Sección "Favoritos".
+- Sección "Todos los libros": cuadrícula de portadas con título, con desplazamiento vertical.
+- Un toque abre el libro en el reproductor, en su avance. Una pulsación larga ofrece marcar favorito y borrar.
+- Estado vacío que invita a añadir el primer PDF. Aviso si el celular no está vinculado.
 
 ### Añadir libro
-- Selector de PDF del teléfono.
-- Muestra la subida y el procesamiento.
-- Si el PDF se rechaza, muestra el motivo en lenguaje claro.
-- Al terminar, lleva a Revisar texto.
+- Selector de PDF, validación y subida con progreso. Mostrar el motivo claro si se rechaza.
+- Al terminar de procesarse, el libro aparece en la Biblioteca. No hay pantalla de revisión.
 
-### Revisar texto
-- Lista de capítulos con su texto limpio.
-- Los capítulos omitidos aparecen marcados con su motivo y un interruptor para incluirlos.
-- Cualquier capítulo se puede excluir.
-- Botón para narrar los capítulos incluidos y el tiempo estimado.
-- Muestra el avance de los trabajos de narración.
+### Perfil
+- Nombre y foto (editables) y estadísticas: tiempo escuchado, libros terminados y libros en escucha.
 
 ### Reproductor
+- Portada, título, parte actual, barra tipo YouTube con cortes y tramos sin generar, controles, velocidad y contador de apagado.
 - Texto por párrafos con el activo resaltado.
-- Controles de `06-reproductor`, velocidad y contador de apagado.
-- Si el capítulo no está descargado, botón de descargar.
 
 ### Ajustes
 - Conexión: dirección del servidor, código de vinculación y estado.
-- Voz: lista de voces y la elegida.
-- Tema: sistema, claro u oscuro.
-- Espacio ocupado por las descargas.
+- Lectura: un interruptor por cada tipo de parte (prefacio, prólogo, introducción, notas, agradecimientos y otros); el contenido principal no tiene interruptor. Selector "Convertir por adelantado" con botones − y + (0 a 10) que indica cuántos bloques se generan por delante.
+- Voz, tema y espacio ocupado por las descargas.
 
 ## Criterios de aceptación
 
 1. Dado un celular sin vincular, cuando se abre la Biblioteca, entonces avisa y lleva a Ajustes.
-2. Dado un código correcto en Ajustes, entonces el estado pasa a "Vinculado".
-3. Dado un PDF rechazado, entonces la pantalla muestra el motivo.
-4. Dado un libro con prólogo, entonces Revisar texto lo muestra omitido y se puede incluir.
-5. Dado el tema oscuro, entonces todas las pantallas lo respetan.
-6. Dado un lector de pantalla, entonces todos los botones tienen nombre.
-7. Dada una acción de borrar, entonces se pide confirmación.
-8. Dado el recorrido completo en el celular real (vincular, añadir, revisar, narrar, descargar, escuchar con la pantalla bloqueada), entonces funciona de principio a fin.
+2. Dado el menú lateral, entonces permite ir a Biblioteca, Perfil, Ajustes y Añadir libro.
+3. Dados 20 libros, entonces la cuadrícula se desplaza y todas las portadas se ven.
+4. Dado un libro con avance, entonces aparece en "Escuchando ahora".
+5. Dado un favorito marcado, entonces aparece en "Favoritos".
+6. Dado el interruptor de prólogo activado en Ajustes, entonces el prólogo aparece como parte del libro en el reproductor.
+7. Dado el selector de adelanto, cuando se pulsa +, entonces sube en uno hasta 10 y se guarda en el servidor.
+8. Dado un PDF rechazado, entonces se muestra el motivo.
+9. Dado el tema oscuro, entonces todas las pantallas lo respetan.
+10. Dado un lector de pantalla, entonces todos los botones tienen nombre.
+11. Dada una acción de borrar, entonces se pide confirmación.
+12. Dado el recorrido completo en el celular real (vincular, añadir, ajustar, escuchar con la pantalla bloqueada), entonces funciona de principio a fin.

@@ -31,7 +31,7 @@ function escenario(motor?: MotorVoz) {
     rmSync(datos, { recursive: true, force: true });
   });
   base.exec(`INSERT INTO libros(id,titulo,estado,creado) VALUES ('l','Libro','listo',CURRENT_TIMESTAMP);
-    INSERT INTO capitulos VALUES ('c','l',1,'Uno',1,NULL), ('omitido','l',2,'Dos',0,NULL)`);
+    INSERT INTO capitulos (id, libro_id, orden, titulo, incluido, motivo_omitido) VALUES ('c','l',1,'Uno',1,NULL), ('omitido','l',2,'Dos',0,NULL)`);
   base.prepare("INSERT INTO parrafos(capitulo_id,orden,texto) VALUES ('c',1,?),('c',2,?)").run(texto,"Fin.");
   const pedir = (voz = vozId, capituloId = "c") => servidor.inject({
     method: "POST", url: "/narraciones", headers, payload: { vozId: voz, capituloId },
