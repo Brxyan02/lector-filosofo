@@ -16,18 +16,19 @@ Convertir el texto crudo en texto limpio dividido en capítulos y párrafos, dej
 
 4. Los renglones cortados por el ancho de la página se unen en un solo párrafo.
 5. Una palabra cortada con guion al final del renglón se reconstruye.
-6. Un párrafo nuevo empieza tras un renglón terminado en punto con espacio vertical o sangría mayor a lo normal.
+6. Un párrafo nuevo empieza tras un renglón terminado en punto con espacio vertical, sangría mayor a lo normal o un renglón final claramente más corto que el ancho habitual seguido de una oración nueva.
+6b. Un párrafo de más de unos 800 caracteres se parte en grupos de frases completas.
 
 ### Capítulos
 
-7. Se detectan capítulos por títulos del tipo "Capítulo N", "Parte N", números romanos solos y líneas cortas en mayúsculas o con letra mayor al cuerpo.
+7. Se detectan capítulos por títulos del tipo "Capítulo N", "Parte N", números romanos solos y líneas cortas con letra mayor al cuerpo o en mayúsculas aisladas con espacio vertical alrededor. Una línea que termina en ":" o es una abreviatura de iniciales ("H. T.:") nunca es título. "Primera parte" y similares cuentan como título principal.
 8. Si no se detecta ninguno, el libro se divide en capítulos de unos 15 000 caracteres, cortando siempre en fin de párrafo.
 9. Ningún capítulo queda vacío.
 
 ### Contenido que no es el principal
 
 10. Se marcan como `omitido` y no se narran por defecto: portada, créditos y derechos, dedicatoria, índice, prefacio, prólogo, introducción, nota del editor o del traductor, agradecimientos, bibliografía, notas, apéndices y "sobre el autor".
-11. Se detectan por el título de la sección, sin importar mayúsculas ni tildes, y por estar antes del primer capítulo de contenido.
+11. Se detectan porque el título de la sección empieza por esas palabras ("Prólogo a la primera edición", "Nota al texto"), sin importar mayúsculas ni tildes, y por estar antes del primer capítulo de contenido. La sección omitida incluye los títulos diminutos (menos de 600 caracteres, p. ej. el autor del prólogo) que le siguen hasta el siguiente capítulo de contenido.
 12. El epílogo no se omite.
 13. El usuario ve lo omitido en la revisión y puede incluirlo o excluir cualquier otro capítulo con un toque.
 

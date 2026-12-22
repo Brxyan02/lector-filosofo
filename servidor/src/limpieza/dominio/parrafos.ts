@@ -14,21 +14,54 @@ export function interlineadoDelCuerpo(lineas: readonly LineaPreparada[], cuerpo:
   return distancias.at(Math.floor(distancias.length / 2)) ?? cuerpo * 1.25;
 }
 
-function empiezaParrafo(anterior: LineaPreparada, actual: LineaPreparada, interlineado: number): boolean {
+const ANCHO_MINIMO_CONFIABLE = 40;
+const FIN_DE_ORACION = /[.!?…][»”"'’)\]]*$/u;
+const INICIO_DE_ORACION = /^[¿¡«"“'‘—–-]?\p{Lu}/u;
+const MAXIMO_PARRAFO = 800;
+
+export function anchoDelCuerpo(lineas: readonly LineaPreparada[]): number {
+  const anchos = lineas.map(({ texto }) => texto.length).sort((primero, segundo) => primero - segundo);
+  return anchos.at(Math.floor(anchos.length * 0.9)) ?? 0;
+}
+
+function terminaEnRenglonCorto(anterior: LineaPreparada, actual: LineaPreparada, ancho: number): boolean {
+  return ancho >= ANCHO_MINIMO_CONFIABLE && anterior.texto.length < ancho * 0.7 &&
+    FIN_DE_ORACION.test(anterior.texto) && INICIO_DE_ORACION.test(actual.texto);
+}
+
+function empiezaParrafo(anterior: LineaPreparada, actual: LineaPreparada, interlineado: number, ancho: number): boolean {
   if (!/\.[»”"'’)\]]*$/u.test(anterior.texto)) return false;
   if (actual.sangria >= anterior.sangria + 2) return true;
+  if (terminaEnRenglonCorto(anterior, actual, ancho)) return true;
   const alturaEstimada = Math.max(anterior.tamano, actual.tamano);
   return anterior.pagina === actual.pagina &&
     actual.y - anterior.y > Math.max(interlineado * 1.35, alturaEstimada * 1.6);
 }
 
-export function formarParrafos(lineas: readonly LineaPreparada[], interlineado: number): string[] {
+function partirParrafoLargo(parrafo: string): string[] {
+  if (parrafo.length <= MAXIMO_PARRAFO) return [parrafo];
+  const frases = parrafo.split(/(?<=[.!?…][»”"'’)\]]*)\s+(?=[¿¡«"“'‘—–-]?[\p{Lu}\p{Nd}])/u);
+  const grupos: string[] = [];
+  let actual = "";
+  for (const frase of frases) {
+    if (actual !== "" && actual.length + 1 + frase.length > MAXIMO_PARRAFO) {
+      grupos.push(actual);
+      actual = frase;
+    } else {
+      actual = actual === "" ? frase : `${actual} ${frase}`;
+    }
+  }
+  if (actual !== "") grupos.push(actual);
+  return grupos;
+}
+
+export function formarParrafos(lineas: readonly LineaPreparada[], interlineado: number, ancho = 0): string[] {
   const parrafos: string[] = [];
   let fragmentos: string[] = [];
   let anterior: LineaPreparada | undefined;
   for (const linea of lineas) {
     if (anterior !== undefined) {
-      if (empiezaParrafo(anterior, linea, interlineado)) {
+      if (empiezaParrafo(anterior, linea, interlineado, ancho)) {
         parrafos.push(fragmentos.join(""));
         fragmentos = [];
       } else if (/\p{L}[-‐\u00ad]$/u.test(anterior.texto) && /^\p{Ll}/u.test(linea.texto)) {
@@ -42,5 +75,5 @@ export function formarParrafos(lineas: readonly LineaPreparada[], interlineado: 
     anterior = linea;
   }
   if (fragmentos.length > 0) parrafos.push(fragmentos.join(""));
-  return parrafos;
+  return parrafos.flatMap(partirParrafoLargo);
 }
