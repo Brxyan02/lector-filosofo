@@ -90,7 +90,7 @@ La subida (`POST /libros`) recibe el PDF en bruto con `Content-Type: application
 
 ## Reglas
 
-1. El servidor escucha solo en la red local y el puerto es configurable.
+1. El servidor responde 403 a toda petición que no venga de una dirección local (privada, de enlace local o de bucle), y el puerto es configurable.
 2. Cada petición valida su entrada en el borde; lo que no cumple el esquema se rechaza con 400.
 3. Los errores responden con un código y un mensaje corto, sin trazas ni rutas internas.
 4. Las claves y credenciales nunca viajan en la URL ni se guardan en logs.

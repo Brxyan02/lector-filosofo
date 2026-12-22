@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "start": "node src/main.ts"
+    "start": "node src/main.ts",
+    "vinculacion": "node src/vinculacion/consola.ts"
   },
   "dependencies": {
     "@lector/contratos": "workspace:*",

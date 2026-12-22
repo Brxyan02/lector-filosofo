@@ -36,6 +36,8 @@ __pycache__/
 *.m4a
 *.mp4
 *.wav
+*.ffconcat
+referencia.txt
 *.ogg
 *.env
 .npmrc
