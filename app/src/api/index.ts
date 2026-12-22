@@ -1,7 +1,7 @@
 import {
-  ajustesLectura, errorApi, libro, listaCapitulos, listaLibros, listaVoces,
-  respuestaVinculacion, solicitudVinculacion,
-  type AjustesLectura, type SolicitudVinculacion,
+  ajustesLectura, errorApi, libro, listaCapitulos, listaLibros, listaVoces, planLectura,
+  respuestaVinculacion, solicitudEscucha, solicitudVinculacion,
+  type AjustesLectura, type SolicitudEscucha, type SolicitudVinculacion,
 } from "@lector/contratos";
 import { z } from "zod";
 import { credencialVinculacion, normalizarDireccion } from "../dominio/conexion";
@@ -218,6 +218,10 @@ export function crearClienteApi(opciones: OpcionesClienteApi) {
   }
 
   const id = (valor: string) => entrada(identificador, valor);
+  const aceptado = async (respuesta: Response) => {
+    if (respuesta.status !== 202) throw respuestaInvalida(respuesta.status);
+    await respuesta.body?.cancel().catch(() => undefined);
+  };
   const vacio = (respuesta: Response) =>
     respuesta.status === 204 ? Promise.resolve() : Promise.reject(respuestaInvalida(respuesta.status));
 
@@ -268,6 +272,19 @@ export function crearClienteApi(opciones: OpcionesClienteApi) {
         const datos = new Uint8Array(tramo.longitud);
         await consumirTramo(respuesta, tramo, (bloque, posicion) => { datos.set(bloque, posicion - tramo.desde); });
         return { datos: datos.buffer, desde: tramo.desde, bytesTotales: tramo.bytesTotales };
+      }, { archivo: true });
+    },
+    planLectura: async (libroId: string, signal?: AbortSignal) =>
+      enviar(`/libros/${id(libroId)}/lectura`, { signal }, json(planLectura)),
+    informarEscucha: async (libroId: string, solicitud: SolicitudEscucha) => enviar(`/libros/${id(libroId)}/escucha`,
+      cuerpoJson("POST", entrada(solicitudEscucha, solicitud)), aceptado),
+    async descargarBloqueEn(bloqueId: string, escribir: EscribirBloqueAudio, opcionesDescarga: OpcionesDescargaAudio & { bytesEsperados: number }) {
+      const { desde, bytesEsperados } = entrada(opcionesAudioEn, opcionesDescarga);
+      const headers = desde === 0 ? undefined : { Range: `bytes=${desde.toString()}-` };
+      return enviar(`/bloques/${id(bloqueId)}/audio`, { headers }, async (respuesta): Promise<TramoAudio> => {
+        const tramo = metadatosTramo(respuesta, desde, bytesEsperados);
+        await consumirTramo(respuesta, tramo, escribir);
+        return { desde: tramo.desde, bytesTotales: tramo.bytesTotales };
       }, { archivo: true });
     },
     async descargarAudioEn(narracionId: string, escribir: EscribirBloqueAudio, opcionesDescarga: OpcionesDescargaAudio & { bytesEsperados: number }) {

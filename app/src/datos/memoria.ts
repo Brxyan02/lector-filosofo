@@ -1,8 +1,10 @@
 import { libro, type Libro } from "@lector/contratos";
 import { avance, capituloLocal, descarga, prepararDescarga, resumirLibro, trabajoLocal, type Avance, type CapituloLocal, type Descarga, type RepositorioBiblioteca } from "../dominio/biblioteca";
 import { direccionServidor, vinculacionGuardada, type AlmacenSeguro, type Preferencias, type RepositorioPreferencias, type VinculacionGuardada } from "../dominio/conexion";
+import type { RepositorioBloques } from "../dominio/descargas-bloques";
 import { preferenciaTema } from "../dominio/tema";
 import { identificador } from "../dominio/validacion";
+import { crearRepositorioBloquesMemoria } from "./bloques-memoria";
 
 export function crearAlmacenSeguroMemoria(): AlmacenSeguro {
   let guardada: VinculacionGuardada | null = null;
@@ -19,7 +21,8 @@ export function crearAlmacenSeguroMemoria(): AlmacenSeguro {
   };
 }
 
-export function crearRepositorioMemoria(): RepositorioBiblioteca & RepositorioPreferencias {
+export function crearRepositorioMemoria(): RepositorioBiblioteca & RepositorioPreferencias & RepositorioBloques {
+  const bloques = crearRepositorioBloquesMemoria();
   const libros = new Map<string, Libro>();
   const capitulos = new Map<string, CapituloLocal>();
   const descargas = new Map<string, Descarga>();
@@ -35,6 +38,7 @@ export function crearRepositorioMemoria(): RepositorioBiblioteca & RepositorioPr
     capitulos.set(dato.id, dato);
   }
   return {
+    ...bloques,
     async guardarLibro(valor) {
       const dato = libro.parse(valor);
       libros.set(dato.id, dato);
@@ -52,6 +56,7 @@ export function crearRepositorioMemoria(): RepositorioBiblioteca & RepositorioPr
     async borrarLibro(id) {
       libros.delete(id);
       avances.delete(id);
+      await bloques.borrarBloquesDeLibro(id);
       for (const dato of capitulos.values()) {
         if (dato.libroId !== id) continue;
         capitulos.delete(dato.id);
@@ -97,7 +102,8 @@ export function crearRepositorioMemoria(): RepositorioBiblioteca & RepositorioPr
       descargas.delete(id);
       return Promise.resolve();
     },
-    bytesDescargados: () => Promise.resolve([...descargas.values()].reduce((total, dato) => total + (dato.estado === "guardada" ? dato.bytes : 0), 0)),
+    bytesDescargados: async () => [...descargas.values()].reduce((total, dato) => total + (dato.estado === "guardada" ? dato.bytes : 0), 0)
+      + await bloques.bytesDeBloques(),
     async guardarAvance(valor) {
       const dato = avance.parse(valor);
       if (capitulos.get(dato.capituloId)?.libroId !== dato.libroId) throw new Error("El capítulo no pertenece al libro del avance.");

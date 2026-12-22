@@ -1,50 +1,42 @@
 import { describe, expect, it, vi } from "vitest";
 import { crearRepositorioMemoria } from "../src/datos/memoria";
-import { leerAudioGuardado, leerLibroParaReproducir } from "../src/datos/reproduccion-local";
+import { leerLibroParaReproducir } from "../src/datos/reproduccion-local";
+import { planDeEjemplo } from "./plan-ejemplo";
 
 const libro = { id: "l1", titulo: "Ensayo", estado: "listo" as const, paginas: 12, creado: "2026-01-01", motivoError: null };
-const primero = { id: "c1", libroId: libro.id, titulo: "Inicio", orden: 0, incluido: true, motivoOmitido: null, parrafos: ["Inicio"] };
-const segundo = { ...primero, id: "c2", titulo: "Desarrollo", orden: 1, parrafos: [] };
-const tercero = { ...primero, id: "c3", orden: 2, incluido: false };
-const audio = { bytes: 50, duracionTotal: 6, duracionesParrafos: [6] };
+const capitulo = (id: string, orden: number, parrafos: string[]) => ({
+  id, libroId: libro.id, titulo: id, orden, incluido: true, motivoOmitido: null, parrafos,
+});
 
-async function prepararBiblioteca() {
+async function preparar() {
   const biblioteca = crearRepositorioMemoria();
   await biblioteca.guardarLibro(libro);
-  await biblioteca.guardarCapitulo({ ...primero, estadoNarracion: null });
-  await biblioteca.guardarCapitulo({ ...segundo, estadoNarracion: "terminado" });
-  await biblioteca.guardarCapitulo({ ...tercero, estadoNarracion: null });
+  await biblioteca.guardarCapitulo({ ...capitulo("c1", 0, ["Uno"]), estadoNarracion: null });
+  await biblioteca.guardarCapitulo({ ...capitulo("c2", 1, []), estadoNarracion: null });
   return biblioteca;
 }
 
 describe("datos locales para reproducir", () => {
-  it("completa el texto de un capítulo narrado y lo conserva para abrir sin red", async () => {
-    const biblioteca = await prepararBiblioteca();
+  it("trae el plan, completa el texto que falta y los conserva para abrir sin red", async () => {
+    const biblioteca = await preparar();
+    const planLectura = vi.fn().mockResolvedValue(planDeEjemplo());
     const listarCapitulos = vi.fn().mockResolvedValue([
-      { ...segundo, parrafos: ["<b>Texto plano</b>"] },
-      { ...primero, id: "otro", libroId: "otro-libro" },
+      capitulo("c2", 1, ["<b>Texto plano</b>"]), capitulo("c3", 2, ["Tres"]), { ...capitulo("x", 0, ["Otro"]), libroId: "otro" },
     ]);
-    const lectura = await leerLibroParaReproducir(libro.id, biblioteca, { listarCapitulos });
-    expect(lectura?.capituloInicial).toBe(segundo.id);
-    expect(lectura?.capitulos.map((capitulo) => capitulo.id)).toEqual([primero.id, segundo.id]);
-    expect(await biblioteca.obtenerCapitulo(segundo.id)).toMatchObject({ estadoNarracion: "terminado", parrafos: ["<b>Texto plano</b>"] });
-    expect(await biblioteca.obtenerCapitulo("otro")).toBeNull();
-    expect(await leerLibroParaReproducir(libro.id, biblioteca, null)).toEqual(lectura);
-    expect(listarCapitulos).toHaveBeenCalledExactlyOnceWith(libro.id);
+    const lectura = await leerLibroParaReproducir(libro.id, biblioteca, { planLectura, listarCapitulos });
+    expect(lectura?.partes.map(({ id, parrafos }) => [id, parrafos])).toEqual([["c1", ["Uno"]], ["c2", ["<b>Texto plano</b>"]], ["c3", ["Tres"]]]);
+    expect(await biblioteca.obtenerCapitulo("x")).toBeNull();
+    const sinRed = await leerLibroParaReproducir(libro.id, biblioteca, null);
+    expect(sinRed?.plan).toEqual(planDeEjemplo());
+    expect(sinRed?.partes).toEqual(lectura?.partes);
   });
 
-  it("devuelve el avance aunque pertenezca a un capítulo excluido", async () => {
-    const biblioteca = await prepararBiblioteca();
-    await biblioteca.guardarAvance({ libroId: libro.id, capituloId: tercero.id, parrafo: 2, segundo: 17, fecha: new Date(0).toISOString() });
-    expect(await leerLibroParaReproducir(libro.id, biblioteca, null)).toMatchObject({ capituloInicial: tercero.id, avance: { segundo: 17 } });
-  });
-
-  it("solo entrega el archivo de una narración guardada con duraciones", async () => {
-    const biblioteca = await prepararBiblioteca();
-    const narracion = { narracionId: "n1", capituloId: segundo.id, archivoLocal: "file:///dos.m4a", bytes: 50, audio };
-    await biblioteca.guardarDescarga({ ...narracion, estado: "descargando" });
-    expect(await leerAudioGuardado(biblioteca, segundo.id)).toBeNull();
-    await biblioteca.guardarDescarga({ ...narracion, estado: "guardada" });
-    expect(await leerAudioGuardado(biblioteca, segundo.id)).toEqual({ uri: narracion.archivoLocal, duracion: 6, duracionesParrafos: [6] });
+  it("usa el plan guardado si el servidor no responde y devuelve plan nulo si nunca hubo", async () => {
+    const biblioteca = await preparar();
+    const fallo = { planLectura: vi.fn().mockRejectedValue(new Error("sin red")), listarCapitulos: vi.fn().mockResolvedValue([]) };
+    expect((await leerLibroParaReproducir(libro.id, biblioteca, fallo))?.plan).toBeNull();
+    await biblioteca.guardarPlan(planDeEjemplo());
+    expect((await leerLibroParaReproducir(libro.id, biblioteca, fallo))?.plan).toEqual(planDeEjemplo());
+    expect(await leerLibroParaReproducir("nada", biblioteca, null)).toBeNull();
   });
 });
