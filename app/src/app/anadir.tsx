@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import type { ClienteApi } from "@/api";
 import { seleccionarPdf } from "@/datos/seleccionar-pdf";
 import type { RepositorioBiblioteca } from "@/dominio/biblioteca";
-import { esperarRevision, mensajeError, motivoPdfRechazado } from "@/dominio/importacion";
+import { esperarProcesamiento, mensajeError, resultadoImportacion } from "@/dominio/importacion";
 import { usarAplicacion } from "@/estado/aplicacion";
 import { Boton, EstadoCargando, EstadoError, Pantalla, Tarjeta, Texto } from "@/ui";
 
@@ -29,14 +29,15 @@ function ImportarPdf({ api, biblioteca }: { api: ClienteApi; biblioteca: Reposit
       await biblioteca.guardarLibro(creado);
       if (cancelado()) return;
       cambiarFase("procesando");
-      const resultado = await esperarRevision(api, creado.id, { signal: control.signal });
+      const resultado = await esperarProcesamiento(api, creado.id, { signal: control.signal });
       await biblioteca.guardarLibro(resultado);
       if (cancelado()) return;
-      if (resultado.estado === "con-error") {
-        cambiarError(motivoPdfRechazado(resultado.motivoError));
+      const desenlace = resultadoImportacion(resultado);
+      if (desenlace.tipo === "rechazado") {
+        cambiarError(desenlace.mensaje);
         return;
       }
-      router.replace({ pathname: "/revisar/[libroId]", params: { libroId: resultado.id } });
+      router.dismissTo("/");
     };
     void ejecutar().catch((fallo: unknown) => {
       if (!control.signal.aborted) cambiarError(mensajeError(fallo, "No se pudo preparar el PDF. Comprueba la conexión con tu PC e inténtalo de nuevo."));
@@ -57,7 +58,7 @@ function ImportarPdf({ api, biblioteca }: { api: ClienteApi; biblioteca: Reposit
       {fase === "subiendo" && <EstadoCargando mensaje="Enviando el PDF al PC…" />}
       {fase === "procesando" && (
         <Tarjeta>
-          <EstadoCargando mensaje="El PC está preparando el texto para revisarlo…" />
+          <EstadoCargando mensaje="El PC está preparando el libro…" />
           <Texto variante="secundario">Puedes dejar de esperar y volver a Biblioteca. El PC seguirá procesando el PDF.</Texto>
           <Boton etiqueta="Volver a Biblioteca" variante="secundario" alPulsar={() => {
             intento.current?.abort();
