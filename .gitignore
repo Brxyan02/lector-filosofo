@@ -57,3 +57,6 @@ id_ed25519*
 *.safetensors
 *.ckpt
 *.onnx
+
+pdfg-prueba/
+pdfs-prueba/
