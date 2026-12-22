@@ -40,18 +40,15 @@ function normalizarTitulo(texto: string): string {
   return texto.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
-const TIPOS_POR_PREFIJO: readonly (readonly [RegExp, TipoCapitulo])[] = [
-  [/^prologo(?=$|[\s:.,–—-])/u, "prologo"],
-  [/^prefacio(?=$|[\s:.,–—-])/u, "prefacio"],
-  [/^introduccion(?=$|[\s:.,–—-])/u, "introduccion"],
-  [/^notas?(?=$|[\s:.,–—-])/u, "nota"],
-  [/^agradecimientos?(?=$|[\s:.,–—-])/u, "agradecimientos"],
-];
+const TIPO_POR_PALABRA: ReadonlyMap<string, TipoCapitulo> = new Map([
+  ["prologo", "prologo"], ["prefacio", "prefacio"], ["introduccion", "introduccion"], ["nota", "nota"], ["notas", "nota"],
+  ["agradecimiento", "agradecimientos"], ["agradecimientos", "agradecimientos"],
+]);
 
 function tipoDeSeccion(titulo: string | null): TipoCapitulo {
   if (titulo === null) return "otro";
-  const normalizado = normalizarTitulo(titulo).trim();
-  return TIPOS_POR_PREFIJO.find(([patron]) => patron.test(normalizado))?.[1] ?? "otro";
+  const primeraPalabra = normalizarTitulo(titulo).trim().split(/[\s:.,–—-]/u, 1)[0] ?? "";
+  return TIPO_POR_PALABRA.get(primeraPalabra) ?? "otro";
 }
 
 function hayEspacio(distancia: number | undefined, cuerpo: number): boolean {
