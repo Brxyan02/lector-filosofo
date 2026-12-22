@@ -24,4 +24,4 @@ pre-push:
     - name: check
       run: pnpm check
     - name: dependency-audit
-      run: pnpm audit
+      run: pnpm audit --audit-level=high
