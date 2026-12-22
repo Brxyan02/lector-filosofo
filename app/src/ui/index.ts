@@ -1,0 +1,3 @@
+export * from "./componentes";
+export * from "./paletas";
+export * from "./tema";
