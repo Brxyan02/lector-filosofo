@@ -6,6 +6,7 @@ import { direccionServidor, type RepositorioPreferencias } from "../dominio/cone
 import { velocidades, type RepositorioPreferenciasReproduccion } from "../dominio/reproductor";
 import { preferenciaTema } from "../dominio/tema";
 import { enteroNoNegativo, identificador } from "../dominio/validacion";
+import { crearRepositorioInicioSqlite } from "./inicio-sqlite";
 import { migrar } from "./migraciones";
 
 const filaCapitulo = capitulo.extend({
@@ -154,7 +155,7 @@ export async function abrirDatos() {
   const base = await openDatabaseAsync("lector.sqlite");
   try {
     await migrar(base);
-    return crearRepositorioSqlite(base);
+    return { ...crearRepositorioSqlite(base), ...crearRepositorioInicioSqlite(base) };
   } catch (error) {
     await base.closeAsync();
     throw error;

@@ -64,6 +64,30 @@ const migraciones = [
     numero: 100,
     sql: "ALTER TABLE preferencias ADD COLUMN velocidad REAL NOT NULL DEFAULT 1 CHECK (velocidad IN (0.75, 1, 1.25, 1.5, 2));",
   },
+  {
+    numero: 200,
+    sql: `
+      CREATE TABLE estado_libro (
+        libroId TEXT PRIMARY KEY NOT NULL REFERENCES libros(id) ON DELETE CASCADE,
+        favorito INTEGER NOT NULL DEFAULT 0 CHECK (favorito IN (0, 1)),
+        ultimaEscucha TEXT,
+        progreso REAL NOT NULL DEFAULT 0 CHECK (progreso >= 0 AND progreso <= 1),
+        terminado INTEGER NOT NULL DEFAULT 0 CHECK (terminado IN (0, 1))
+      );
+    `,
+  },
+  {
+    numero: 201,
+    sql: `
+      CREATE TABLE perfil (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        nombre TEXT NOT NULL DEFAULT 'Lector',
+        foto TEXT,
+        segundosEscuchados REAL NOT NULL DEFAULT 0 CHECK (segundosEscuchados >= 0)
+      );
+      INSERT INTO perfil (id) VALUES (1);
+    `,
+  },
 ];
 
 const filasMigraciones = z.array(z.object({ numero: z.number().int().positive() }));
