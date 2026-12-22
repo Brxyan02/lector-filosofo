@@ -62,5 +62,6 @@ pdfg-prueba/
 pdfs-prueba/
 
 servidor/datos/
+/datos/
 servidor/.env*
 !servidor/.env.example
