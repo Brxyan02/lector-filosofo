@@ -1,5 +1,8 @@
 packages:
   - contratos
   - servidor
+  - app
 allowBuilds:
   lefthook: false
+overrides:
+  "plist@<5.0.1": ">=5.0.1"
