@@ -5,7 +5,7 @@ import { crearBiblioteca } from "../../src/documentos/aplicacion/biblioteca.ts";
 
 it("permite reintentar el borrado cuando falla el acceso al disco", async () => {
   const id = randomUUID();
-  const libro: Libro = { id, titulo: "Prueba", creado: "", estado: "por-revisar", paginas: 1, motivoError: null };
+  const libro: Libro = { id, titulo: "Prueba", creado: "", estado: "listo", paginas: 1, motivoError: null };
   const buscar = vi.fn<(id: string) => Libro | undefined>().mockReturnValue(libro);
   const borrarArchivos = vi.fn<(id: string) => Promise<void>>()
     .mockRejectedValueOnce(new Error("Fallo de disco"))
@@ -17,7 +17,7 @@ it("permite reintentar el borrado cuando falla el acceso al disco", async () => 
       listar: () => [libro],
       generarId: randomUUID,
       guardarNuevo: vi.fn(),
-      prepararRevision: vi.fn(),
+      marcarListo: vi.fn(),
       marcarError: vi.fn(),
       borrar: borrarLibro,
     },
@@ -25,6 +25,8 @@ it("permite reintentar el borrado cuando falla el acceso al disco", async () => 
       guardarOriginal: vi.fn(),
       leerOriginal: vi.fn(),
       guardarLineas: vi.fn(),
+      generarPortada: vi.fn(),
+      leerPortada: vi.fn(),
       borrar: borrarArchivos,
     },
     extraer: vi.fn(),

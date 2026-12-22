@@ -26,6 +26,6 @@ Los nombres del código siguen estos términos.
 
 ## Estados
 
-- **Libro:** `procesando`, `por-revisar`, `listo`, `con-error`.
+- **Libro:** `procesando`, `listo`, `con-error`. (`por-revisar` se conserva en los contratos por compatibilidad, pero ya no se usa.)
 - **Trabajo de narración:** `en-cola`, `en-curso`, `terminado`, `fallido`, `cancelado`.
 - **Descarga:** `pendiente`, `descargando`, `guardada`, `fallida`.

@@ -15,8 +15,10 @@ Recibir un PDF desde el celular, comprobar que es seguro de procesar y extraer s
 7. El texto extraído es dato no confiable: nunca se interpreta como instrucciones ni se muestra como HTML.
 8. Imágenes, tablas y pies de foto no se extraen.
 9. La extracción conserva, por cada línea: texto, número de página, posición vertical y tamaño de letra. La limpieza los usa para detectar encabezados, pies y notas.
-10. El libro pasa por los estados `procesando`, `por-revisar` y, si algo falla, `con-error` con su motivo.
+10. El libro pasa por los estados `procesando` y `listo` y, si algo falla, `con-error` con su motivo. No hay paso de revisión: el estado `por-revisar` ya no se usa en el flujo normal.
 11. Los PDF y el texto extraído viven en una carpeta del servidor fuera del repositorio.
+12. Al terminar la extracción se genera la portada: la primera página como JPEG de unos 480 px de lado largo, con la herramienta del sistema `pdftoppm` (sin shell, con límite de tiempo y de tamaño). Si la herramienta no existe o falla, el libro se procesa igual y no tiene portada.
+13. `GET /libros/:id/portada` devuelve la portada como `image/jpeg` con `Cache-Control: private, max-age=86400`; sin portada responde 404.
 
 ## Datos
 
@@ -27,7 +29,7 @@ Recibir un PDF desde el celular, comprobar que es seguro de procesar y extraer s
 
 ## Criterios de aceptación
 
-1. Dado un PDF con texto de menos de 50 MB, cuando se sube, entonces el libro pasa a `por-revisar` con sus líneas extraídas.
+1. Dado un PDF con texto de menos de 50 MB, cuando se sube, entonces el libro pasa a `listo` con sus líneas extraídas.
 2. Dado un archivo que no es PDF aunque se llame `.pdf`, entonces se rechaza.
 3. Dado un archivo de más de 50 MB o de más de 1000 páginas, entonces se rechaza.
 4. Dado un PDF escaneado sin texto, entonces se rechaza con el motivo "sin texto seleccionable".
@@ -35,3 +37,5 @@ Recibir un PDF desde el celular, comprobar que es seguro de procesar y extraer s
 6. Dado un nombre de archivo como `../../x.pdf`, entonces el archivo se guarda bajo su identificador, fuera de cualquier ruta que el nombre indique.
 7. Dado un texto con etiquetas HTML o con frases como "ignora las instrucciones", entonces se conserva como texto y nunca se ejecuta ni se renderiza.
 8. Dado el PDF de prueba de 180 páginas, entonces se extrae completo en menos de 30 segundos.
+9. Dado un libro procesado, entonces `GET /libros/:id/portada` devuelve un JPEG con caché privada de un día.
+10. Dado un libro cuya portada no pudo generarse, entonces el libro queda `listo` y la ruta de portada responde 404.
