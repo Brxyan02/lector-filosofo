@@ -1,5 +1,5 @@
 import { libro, type Libro } from "@lector/contratos";
-import { avance, capituloLocal, descarga, resumirLibro, type Avance, type CapituloLocal, type Descarga, type RepositorioBiblioteca } from "../dominio/biblioteca";
+import { avance, capituloLocal, descarga, prepararDescarga, resumirLibro, trabajoLocal, type Avance, type CapituloLocal, type Descarga, type RepositorioBiblioteca } from "../dominio/biblioteca";
 import { direccionServidor, vinculacionGuardada, type AlmacenSeguro, type Preferencias, type RepositorioPreferencias, type VinculacionGuardada } from "../dominio/conexion";
 import { preferenciaTema } from "../dominio/tema";
 import { identificador } from "../dominio/validacion";
@@ -27,6 +27,13 @@ export function crearRepositorioMemoria(): RepositorioBiblioteca & RepositorioPr
   const preferencias: Preferencias = { direccion: null, tema: "sistema", vozId: null };
   const listarLibros = () => [...libros.values()].sort((a, b) => b.creado.localeCompare(a.creado) || a.id.localeCompare(b.id))
     .map((dato) => libro.parse(dato));
+  function guardarCapitulo(valor: CapituloLocal) {
+    const dato = capituloLocal.parse(valor);
+    if (!libros.has(dato.libroId) || (capitulos.has(dato.id) && capitulos.get(dato.id)?.libroId !== dato.libroId)) {
+      throw new Error("El capítulo debe pertenecer a un libro de la biblioteca.");
+    }
+    capitulos.set(dato.id, dato);
+  }
   return {
     async guardarLibro(valor) {
       const dato = libro.parse(valor);
@@ -55,11 +62,21 @@ export function crearRepositorioMemoria(): RepositorioBiblioteca & RepositorioPr
       await Promise.resolve();
     },
     async guardarCapitulo(valor) {
-      const dato = capituloLocal.parse(valor);
-      if (!libros.has(dato.libroId) || (capitulos.has(dato.id) && capitulos.get(dato.id)?.libroId !== dato.libroId)) {
-        throw new Error("El capítulo debe pertenecer a un libro de la biblioteca.");
-      }
-      capitulos.set(dato.id, dato);
+      guardarCapitulo(valor);
+      await Promise.resolve();
+    },
+    async guardarMetadatosCapitulo(valor) {
+      const anterior = capitulos.get(valor.id);
+      guardarCapitulo({ ...valor, estadoNarracion: anterior?.estadoNarracion ?? null, trabajo: anterior?.trabajo });
+      await Promise.resolve();
+    },
+    async guardarTrabajo(valor) {
+      const trabajo = trabajoLocal.parse(valor);
+      const anterior = capitulos.get(trabajo.capituloId);
+      if (anterior === undefined) throw new Error("El capítulo de la narración no existe.");
+      guardarCapitulo({ ...anterior, estadoNarracion: trabajo.estado, trabajo });
+      const pendiente = prepararDescarga(trabajo);
+      if (pendiente !== null && !descargas.has(trabajo.id)) descargas.set(trabajo.id, descarga.parse(pendiente));
       await Promise.resolve();
     },
     listarCapitulos: (id) => Promise.resolve([...capitulos.values()]

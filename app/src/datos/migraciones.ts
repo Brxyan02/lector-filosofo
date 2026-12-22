@@ -56,6 +56,10 @@ const migraciones = [
       INSERT INTO preferencias (id) VALUES (1);
     `,
   },
+  {
+    numero: 3,
+    sql: "ALTER TABLE capitulos ADD COLUMN trabajo TEXT;",
+  },
 ];
 
 const filasMigraciones = z.array(z.object({ numero: z.number().int().positive() }));

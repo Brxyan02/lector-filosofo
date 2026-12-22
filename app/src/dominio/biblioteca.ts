@@ -1,8 +1,14 @@
-import { audioNarracion, capitulo, estadoDescarga, estadoTrabajoNarracion, type Libro } from "@lector/contratos";
+import { audioNarracion, capitulo, estadoDescarga, estadoTrabajoNarracion, trabajoNarracion, type Capitulo, type Libro, type TrabajoNarracion } from "@lector/contratos";
 import { z } from "zod";
 import { enteroNoNegativo, identificador } from "./validacion";
 
-export const capituloLocal = capitulo.extend({ estadoNarracion: estadoTrabajoNarracion.nullable() });
+export const trabajoLocal = trabajoNarracion.extend({ id: identificador, capituloId: identificador, vozId: identificador });
+export const capituloLocal = capitulo.extend({
+  id: identificador,
+  libroId: identificador,
+  estadoNarracion: estadoTrabajoNarracion.nullable(),
+  trabajo: trabajoLocal.optional(),
+});
 export type CapituloLocal = z.infer<typeof capituloLocal>;
 
 export const descarga = z.object({
@@ -40,6 +46,8 @@ export interface RepositorioBiblioteca {
   obtenerLibro(libroId: string): Promise<Libro | null>;
   borrarLibro(libroId: string): Promise<void>;
   guardarCapitulo(capitulo: CapituloLocal): Promise<void>;
+  guardarMetadatosCapitulo(capitulo: Capitulo): Promise<void>;
+  guardarTrabajo(trabajo: TrabajoNarracion): Promise<void>;
   listarCapitulos(libroId: string): Promise<CapituloLocal[]>;
   obtenerCapitulo(capituloId: string): Promise<CapituloLocal | null>;
   guardarDescarga(descarga: Descarga): Promise<void>;
@@ -49,6 +57,14 @@ export interface RepositorioBiblioteca {
   bytesDescargados(): Promise<number>;
   guardarAvance(avance: Avance): Promise<void>;
   obtenerAvance(libroId: string): Promise<Avance | null>;
+}
+
+export function prepararDescarga(trabajo: TrabajoNarracion): Descarga | null {
+  if (trabajo.estado !== "terminado" || trabajo.audio === null) return null;
+  return {
+    narracionId: trabajo.id, capituloId: trabajo.capituloId, archivoLocal: null,
+    bytes: trabajo.audio.bytes, estado: "pendiente", audio: trabajo.audio,
+  };
 }
 
 export function resumirLibro(libro: Libro, capitulos: readonly CapituloLocal[], avance: Avance | null) {

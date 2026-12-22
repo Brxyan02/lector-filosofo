@@ -34,6 +34,7 @@ __pycache__/
 *.epub
 *.mp3
 *.m4a
+*.m4a.parcial
 *.mp4
 *.wav
 *.ffconcat
