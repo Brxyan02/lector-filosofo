@@ -27,7 +27,7 @@ const commentRules = {
 };
 
 export default defineConfig(
-  { ignores: ["**/node_modules", "**/dist", "coverage", ".opencode", ".agents", ".claude"] },
+  { ignores: ["**/node_modules", "**/dist", "coverage", ".opencode", ".agents", ".claude", "**/expo-env.d.ts", "app/android", "app/ios", "app/.expo"] },
   {
     files: ["**/*.{js,mjs,cjs}"],
     extends: [js.configs.recommended],
