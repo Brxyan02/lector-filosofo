@@ -5,6 +5,7 @@ import { almacenSeguro } from "../datos/almacen-seguro";
 import { abrirDatos } from "../datos/sqlite";
 import type { RepositorioBiblioteca } from "../dominio/biblioteca";
 import { crearConexion, type EstadoConexion, type Preferencias, type VinculacionGuardada } from "../dominio/conexion";
+import type { RepositorioPreferenciasReproduccion } from "../dominio/reproductor";
 import type { PreferenciaTema } from "../dominio/tema";
 
 let inicio: ReturnType<typeof prepararAplicacion> | undefined;
@@ -29,6 +30,7 @@ interface Aplicacion {
   api: ClienteApi | null;
   vinculado: boolean;
   preferencias: Preferencias;
+  preferenciasReproduccion: RepositorioPreferenciasReproduccion;
   vincular(direccion: string, codigo: string, nombre: string): Promise<void>;
   desvincular(): Promise<void>;
   elegirTema(tema: PreferenciaTema): Promise<void>;
@@ -84,6 +86,7 @@ export function ProveedorAplicacion({ children }: { children: ReactNode }) {
     estado: "lista",
     biblioteca: carga.servicios.datos,
     preferencias: carga.preferencias,
+    preferenciasReproduccion: carga.servicios.datos,
     vinculado: carga.conexion.vinculado,
     api,
     async vincular(direccion, codigo, nombre) {
