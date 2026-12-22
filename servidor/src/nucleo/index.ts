@@ -4,3 +4,4 @@ export { cargarConfiguracion, type Configuracion } from "./configuracion.ts";
 export type { Contexto, Dependencias, VerificadorDeCredencial } from "./contexto.ts";
 export { ErrorDeNegocio, instalarManejoDeErrores } from "./errores.ts";
 export { aplicarMigraciones } from "./migraciones.ts";
+export { esDireccionLocal, instalarSoloRedLocal } from "./red-local.ts";
