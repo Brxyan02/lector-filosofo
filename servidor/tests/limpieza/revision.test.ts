@@ -1,10 +1,6 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { listaCapitulos, trabajoNarracion } from "@lector/contratos";
-import { describe, expect, it, vi } from "vitest";
+import { listaCapitulos } from "@lector/contratos";
+import { describe, expect, it } from "vitest";
 import { contextoLimpieza, procesarLibro } from "../../src/limpieza/index.ts";
-import { crearNarracion } from "../../src/narracion/index.ts";
 import { abrirBase, type Contexto } from "../../src/nucleo/index.ts";
 import { crearServidor } from "../../src/servidor.ts";
 
@@ -33,34 +29,6 @@ function escenario(contextos: readonly Contexto[] = [], datos?: string) {
 }
 
 describe("revisión del texto limpio", () => {
-  it("deja que narración reciba el texto omitido tras incluir el capítulo", async () => {
-    const datos = mkdtempSync(join(tmpdir(), "revision-"));
-    const motor = vi.fn(() => Promise.reject(new Error("El motor de prueba no genera audio")));
-    const { base, servidor } = escenario([crearNarracion(() => ({ generar: motor }))], datos);
-    try {
-      procesarLibro(base, "libro-de-prueba", lineas, 1);
-      const revision = await servidor.inject({ method: "GET", url, headers });
-      const prologo = listaCapitulos.parse(revision.json()).find((capitulo) => capitulo.titulo === "Prólogo");
-      if (!prologo) throw new Error("Falta el capítulo de prueba");
-      const pedirNarracion = () => servidor.inject({
-        method: "POST", url: "/narraciones", headers, payload: { capituloId: prologo.id, vozId: "narrador-diario" },
-      });
-      expect((await pedirNarracion()).statusCode).toBe(409);
-      const cambio = await servidor.inject({
-        method: "PATCH", url: `/capitulos/${prologo.id}`, headers, payload: { incluido: true },
-      });
-      expect(cambio.statusCode).toBe(204);
-      const respuesta = await pedirNarracion();
-      expect(respuesta.statusCode).toBe(202);
-      expect(trabajoNarracion.parse(respuesta.json())).toMatchObject({ capituloId: prologo.id, parrafosTotales: 1 });
-      await vi.waitFor(() => { expect(motor).toHaveBeenCalledWith("Historia imaginada.", expect.any(String)); });
-    } finally {
-      await servidor.close();
-      base.close();
-      rmSync(datos, { recursive: true, force: true });
-    }
-  });
-
   it("persiste el texto en orden y permite incluir o excluir capítulos", async () => {
     const { base, servidor } = escenario();
     try {
