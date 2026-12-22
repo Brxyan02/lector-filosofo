@@ -11,7 +11,7 @@ import { crearOperacionesLibro } from "@/estado/operaciones-libro";
 import { Boton, EstadoCargando, EstadoError, EstadoVacio, medidas, Pantalla, Tarjeta, Texto } from "@/ui";
 import { LibroCuadricula, LibroEscuchando } from "@/ui/libros";
 import { usarEstiloLista } from "@/ui/lista";
-import { BotonMenu, MenuLateral } from "@/ui/menu-lateral";
+import { BotonAnadir, BotonMenu, MenuLateral } from "@/ui/menu-lateral";
 
 type AplicacionLista = Extract<ReturnType<typeof usarAplicacion>, { estado: "lista" }>;
 
@@ -21,9 +21,10 @@ interface PropsBiblioteca {
   biblioteca: AplicacionLista["biblioteca"];
   bloques: AplicacionLista["bloques"];
   api: ClienteApi | null;
+  desvincular: () => Promise<void>;
 }
 
-function Biblioteca({ inicio, perfil, biblioteca, bloques, api }: PropsBiblioteca) {
+function Biblioteca({ inicio, perfil, biblioteca, bloques, api, desvincular }: PropsBiblioteca) {
   const router = useRouter();
   const estilo = usarEstiloLista();
   const operaciones = useMemo(() => api === null ? null : crearOperacionesLibro(api, biblioteca, bloques), [api, biblioteca, bloques]);
@@ -117,6 +118,14 @@ function Biblioteca({ inicio, perfil, biblioteca, bloques, api }: PropsBibliotec
     if (ruta !== "/") router.push(ruta);
   };
 
+  const salir = () => {
+    cambiarMenuAbierto(false);
+    Alert.alert("¿Salir?", "Se desvinculará este teléfono del servidor. Tus libros descargados se conservan y podrás vincularlo de nuevo con un código.",
+      [{ text: "Cancelar", style: "cancel" }, { text: "Salir", style: "destructive", onPress: () => {
+        void desvincular().then(() => { router.replace("/ajustes"); }).catch(() => { cambiarError("No se pudo salir. Inténtalo de nuevo."); });
+      } }]);
+  };
+
   const renderizar = ({ item: fila }: { item: FilaInicio }) => {
     if (fila.tipo === "seccion") return <Texto variante="titulo">{fila.titulo}</Texto>;
     if (fila.tipo === "escuchando") return <LibroEscuchando item={fila.item} alAbrir={abrir} alOpciones={mostrarOpciones} />;
@@ -131,7 +140,10 @@ function Biblioteca({ inicio, perfil, biblioteca, bloques, api }: PropsBibliotec
 
   return (
     <>
-      <Stack.Screen options={{ headerLeft: () => <BotonMenu alPulsar={() => { cambiarMenuAbierto(true); }} /> }} />
+      <Stack.Screen options={{
+        headerLeft: () => <BotonMenu alPulsar={() => { cambiarMenuAbierto(true); }} />,
+        headerRight: () => api === null ? null : <BotonAnadir alPulsar={() => { router.push("/anadir"); }} />,
+      }} />
       <FlatList {...estilo} data={filas} keyExtractor={(fila) => fila.clave} renderItem={renderizar}
         refreshing={actualizando} onRefresh={reintentar}
         ListHeaderComponent={(
@@ -153,11 +165,11 @@ function Biblioteca({ inicio, perfil, biblioteca, bloques, api }: PropsBibliotec
             <View style={{ gap: medidas.espacio }}>
               <EstadoVacio titulo="Aún no hay libros" mensaje={api === null
                 ? "Vincula tu PC en Ajustes para añadir el primer PDF." : "Añade tu primer PDF para empezar."} />
-              {api !== null && <Boton etiqueta="Añadir libro" alPulsar={() => { router.push("/anadir"); }} />}
             </View>
           )}
       />
-      <MenuLateral abierto={menuAbierto} perfil={datosPerfil} alCerrar={() => { cambiarMenuAbierto(false); }} alElegir={elegirRuta} />
+      <MenuLateral abierto={menuAbierto} perfil={datosPerfil} alCerrar={() => { cambiarMenuAbierto(false); }} alElegir={elegirRuta}
+        alAbrirPerfil={() => { cambiarMenuAbierto(false); router.push("/perfil"); }} alSalir={salir} />
     </>
   );
 }
@@ -166,5 +178,5 @@ export default function Inicio() {
   const aplicacion = usarAplicacion();
   if (aplicacion.estado === "cargando") return <Pantalla><EstadoCargando mensaje="Abriendo biblioteca…" /></Pantalla>;
   if (aplicacion.estado === "error") return <Pantalla><EstadoError mensaje="No se pudo abrir la biblioteca." reintentar={aplicacion.reintentar} /></Pantalla>;
-  return <Biblioteca inicio={aplicacion.inicio} perfil={aplicacion.perfil} biblioteca={aplicacion.biblioteca} bloques={aplicacion.bloques} api={aplicacion.api} />;
+  return <Biblioteca inicio={aplicacion.inicio} perfil={aplicacion.perfil} biblioteca={aplicacion.biblioteca} bloques={aplicacion.bloques} api={aplicacion.api} desvincular={() => aplicacion.desvincular()} />;
 }

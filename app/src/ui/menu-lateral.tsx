@@ -17,6 +17,16 @@ export function BotonMenu({ alPulsar }: { alPulsar: () => void }) {
   );
 }
 
+export function BotonAnadir({ alPulsar }: { alPulsar: () => void }) {
+  const { colores } = usarTema();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Añadir libro" onPress={alPulsar}
+      style={{ width: medidas.zonaTactil, height: medidas.zonaTactil, justifyContent: "center", alignItems: "center" }}>
+      <Texto style={{ color: colores.primario, fontSize: 32, lineHeight: 36, fontWeight: "500" }}>+</Texto>
+    </Pressable>
+  );
+}
+
 export function FotoPerfil({ perfil, tamano }: { perfil: Perfil | null; tamano: number }) {
   const { colores } = usarTema();
   const forma = { width: tamano, height: tamano, borderRadius: tamano / 2 } as const;
@@ -35,9 +45,11 @@ interface PropsMenu {
   perfil: Perfil | null;
   alCerrar: () => void;
   alElegir: (ruta: RutaMenu) => void;
+  alAbrirPerfil: () => void;
+  alSalir: () => void;
 }
 
-export function MenuLateral({ abierto, perfil, alCerrar, alElegir }: PropsMenu) {
+export function MenuLateral({ abierto, perfil, alCerrar, alElegir, alAbrirPerfil, alSalir }: PropsMenu) {
   const { colores } = usarTema();
   const { width } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
@@ -62,10 +74,13 @@ export function MenuLateral({ abierto, perfil, alCerrar, alElegir }: PropsMenu) 
           width: ancho, height: "100%", backgroundColor: colores.superficie, paddingTop: top + medidas.margen, paddingBottom: bottom + medidas.margen,
           transform: [{ translateX: progreso.interpolate({ inputRange: [0, 1], outputRange: [-ancho, 0] }) }],
         }}>
-          <View style={{ paddingHorizontal: medidas.margen, gap: 12, paddingBottom: medidas.margen }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Perfil de ${perfil?.nombre ?? "Lector"}`} onPress={alAbrirPerfil}
+            android_ripple={{ color: colores.texto + "20" }}
+            style={{ paddingHorizontal: medidas.margen, gap: 12, paddingBottom: medidas.margen, minHeight: medidas.zonaTactil }}>
             <FotoPerfil perfil={perfil} tamano={72} />
             <Texto variante="titulo" numberOfLines={1}>{perfil?.nombre ?? "Lector"}</Texto>
-          </View>
+            <Texto variante="secundario">Ver perfil</Texto>
+          </Pressable>
           {entradasMenu.map((entrada) => (
             <Pressable key={entrada.ruta} accessibilityRole="button" accessibilityLabel={entrada.etiqueta}
               accessibilityState={{ selected: entrada.ruta === "/" }} android_ripple={{ color: colores.texto + "20" }}
@@ -75,6 +90,12 @@ export function MenuLateral({ abierto, perfil, alCerrar, alElegir }: PropsMenu) 
               <Texto style={{ fontWeight: entrada.ruta === "/" ? "700" : "400" }}>{entrada.etiqueta}</Texto>
             </Pressable>
           ))}
+          <View style={{ flex: 1 }} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Salir" android_ripple={{ color: colores.texto + "20" }}
+            style={{ minHeight: 56, justifyContent: "center", paddingHorizontal: medidas.margen, borderTopWidth: 1, borderColor: colores.borde }}
+            onPress={alSalir}>
+            <Texto style={{ color: colores.error, fontWeight: "700" }}>Salir</Texto>
+          </Pressable>
         </Animated.View>
       </View>
     </Modal>

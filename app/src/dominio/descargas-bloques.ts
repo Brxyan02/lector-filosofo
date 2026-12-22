@@ -58,8 +58,8 @@ interface SolicitudDeBloques {
 }
 
 export function bloquesDeVentana(plan: PlanLectura, bloqueActualId: string | null, ventana: number): Bloque[] {
-  const todos = plan.secciones.toSorted((a, b) => a.orden - b.orden)
-    .flatMap((seccion) => seccion.bloques.toSorted((a, b) => a.orden - b.orden));
+  const todos = [...plan.secciones].sort((a, b) => a.orden - b.orden)
+    .flatMap((seccion) => [...seccion.bloques].sort((a, b) => a.orden - b.orden));
   const indice = bloqueActualId === null ? 0 : Math.max(0, todos.findIndex((bloque) => bloque.id === bloqueActualId));
   return todos.slice(indice, indice + Math.max(1, ventana));
 }
