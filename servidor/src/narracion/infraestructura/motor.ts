@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { FalloNarracion, type MotorVoz } from "../dominio/narracion.ts";
+import { FalloNarracion, motivoMemoria, type MotorVoz } from "../dominio/narracion.ts";
 
 const programa = fileURLToPath(new URL("../../../motor-voz/motor.py", import.meta.url));
 const respuesta = z.discriminatedUnion("ok", [
@@ -24,20 +24,31 @@ export function motorPython(datos: string): MotorVoz {
     ], { stdio: ["pipe", "pipe", "ignore"] });
     const salida = createInterface({ input: proceso.stdout });
     const lineas = salida[Symbol.asyncIterator]();
-    const detener = () => { proceso.kill("SIGKILL"); };
+    let solicitado = false;
+    let matado = false;
+    const detener = () => {
+      solicitado = true;
+      proceso.kill("SIGKILL");
+    };
     señal.addEventListener("abort", detener, { once: true });
-    proceso.stdin.on("error", detener);
+    proceso.stdin.on("error", () => { proceso.kill("SIGKILL"); });
     proceso.on("error", () => { salida.close(); });
-    const fin = new Promise<void>(resolve => proceso.once("close", () => { resolve(); }));
+    const fin = new Promise<void>(resolve => proceso.once("close", (_codigo, señalProceso) => {
+      matado = !solicitado && señalProceso === "SIGKILL";
+      resolve();
+    }));
+    const explicarCaida = async () => {
+      await Promise.race([fin, new Promise(resolver => setTimeout(resolver, 1000).unref())]);
+      return new FalloNarracion(matado ? motivoMemoria : "Motor de voz no disponible");
+    };
     return {
       async generar(texto, archivo) {
-        const caida = new FalloNarracion("Motor de voz no disponible");
-        if (!proceso.stdin.writable) throw caida;
+        if (!proceso.stdin.writable) throw await explicarCaida();
         proceso.stdin.write(`${JSON.stringify({ texto, salida: archivo })}\n`);
         const limite = setTimeout(detener, 1800000);
         try {
           const linea = await lineas.next();
-          if (linea.done) throw caida;
+          if (linea.done) throw await explicarCaida();
           const resultado = respuesta.parse(JSON.parse(linea.value));
           if (!resultado.ok) throw new FalloNarracion("El motor no pudo narrar el párrafo");
           return resultado.segundos;
