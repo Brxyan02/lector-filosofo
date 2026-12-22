@@ -71,6 +71,8 @@ La biblioteca, el reproductor y la interfaz son de la app. Un contexto solo usa 
 
 Todas, salvo la vinculación y la salud, exigen la credencial. Cuerpos y respuestas en JSON validado con Zod.
 
+La subida (`POST /libros`) recibe el PDF en bruto con `Content-Type: application/pdf` y el nombre codificado como componente de URL en `X-Nombre-Archivo` (hasta 200 caracteres codificados). Responde `202` con un libro en estado `procesando`; el teléfono consulta el estado con `GET /libros/:id`. Solo esta ruta admite cuerpos de hasta 50 MB; las demás conservan el límite de 1 MB. Si la cola o las subidas simultáneas están al límite, responde `503` y se puede reintentar.
+
 | Ruta | Para qué | Spec |
 |---|---|---|
 | `GET /salud` | Comprobar que el servidor está activo | base |
