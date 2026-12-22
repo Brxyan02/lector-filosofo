@@ -157,6 +157,36 @@ describe("limpieza", () => {
     ]);
   });
 
+  it.each([
+    ["Prólogo a la primera edición", "prologo"], ["Prefacio", "prefacio"], ["Introducción", "introduccion"],
+    ["Nota del Editor", "nota"], ["Nota al texto", "nota"], ["Notas finales", "nota"], ["AGRADECIMIENTOS", "agradecimientos"],
+    ["Portada", "otro"], ["Créditos", "otro"], ["Dedicatoria", "otro"], ["Índice", "otro"], ["Bibliografía", "otro"],
+    ["Apéndices", "otro"], ["Sobre el autor", "otro"],
+  ])("clasifica la sección %s como %s", (titulo, tipo) => {
+    const capitulos = limpiar([
+      linea("Capítulo 1", 70),
+      linea("La historia sigue su curso.", 100),
+      linea(titulo, 150),
+      linea("Contenido de la sección.", 180),
+    ], 1);
+    expect(capitulos.map((capitulo) => capitulo.tipo)).toEqual(["contenido", tipo]);
+    expect(capitulos.at(1)).toMatchObject({ incluido: false });
+  });
+
+  it("clasifica el material previo sin título reconocido como otro y el epílogo como contenido", () => {
+    const capitulos = limpiar([
+      linea("Un atlas sin mapas", 40, 1, 26),
+      linea("Edición imaginaria.", 96),
+      linea("Prólogo", 130),
+      linea("Aquí comienza la presentación ficticia.", 158),
+      linea("Capítulo I: El regreso", 190),
+      linea("Esta es la historia de una isla.", 215),
+      linea("Epílogo", 252),
+      linea("La isla se quedó en silencio.", 280),
+    ], 1);
+    expect(capitulos.map(({ tipo }) => tipo)).toEqual(["otro", "prologo", "contenido", "contenido"]);
+  });
+
   it("conserva las entradas de un índice en la sección omitida", () => {
     const capitulos = limpiar([
       linea("Índice", 60),

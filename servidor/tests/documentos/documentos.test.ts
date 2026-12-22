@@ -35,13 +35,21 @@ afterEach(async () => {
   for (const cerrar of cierres.splice(0)) await cerrar();
 });
 
-async function entorno(procesarTexto = vi.fn<ProcesarTexto>()) {
+const JPEG_FALSO = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+
+type GenerarPortada = NonNullable<Parameters<typeof crearContextoDocumentos>[0]["generarPortada"]>;
+
+const portadaFalsa: GenerarPortada = async (_pdf, destino) => {
+  await writeFile(`${destino}.jpg`, JPEG_FALSO);
+};
+
+async function entorno(procesarTexto = vi.fn<ProcesarTexto>(), generarPortada: GenerarPortada = portadaFalsa) {
   const datos = await mkdtemp(join(tmpdir(), "lector-documentos-"));
   const base = abrirBase(":memory:");
   const servidor = crearServidor({
     base,
     configuracion: { datos, puerto: 3000 },
-    contextos: [VERIFICACION, crearContextoDocumentos({ procesarTexto })],
+    contextos: [VERIFICACION, crearContextoDocumentos({ procesarTexto, generarPortada })],
   });
   cierres.push(async () => {
     await servidor.close();
@@ -80,12 +88,46 @@ async function entorno(procesarTexto = vi.fn<ProcesarTexto>()) {
 }
 
 describe("contexto documentos", () => {
+  it("sirve la portada generada como JPEG con caché privada", async () => {
+    const { aceptar, esperar, servidor } = await entorno();
+    const { id } = await aceptar(pdfSintetico({ paginas: 1 }));
+    await esperar(id, "listo");
+    const respuesta = await servidor.inject({ method: "GET", url: `/libros/${id}/portada`, headers: CABECERAS });
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.headers["content-type"]).toBe("image/jpeg");
+    expect(respuesta.headers["cache-control"]).toBe("private, max-age=86400");
+    expect(respuesta.rawPayload).toEqual(JPEG_FALSO);
+  });
+
+  it("responde 404 sin portada cuando la herramienta falla, y el libro queda listo", async () => {
+    const fallida = vi.fn<GenerarPortada>().mockRejectedValue(new Error("no existe"));
+    const { aceptar, esperar, servidor } = await entorno(vi.fn<ProcesarTexto>(), fallida);
+    const { id } = await aceptar(pdfSintetico({ paginas: 1 }));
+    await esperar(id, "listo");
+    const respuesta = await servidor.inject({ method: "GET", url: `/libros/${id}/portada`, headers: CABECERAS });
+    expect(respuesta.statusCode).toBe(404);
+    expect(errorApi.parse(respuesta.json())).toBeDefined();
+  });
+
+  it("descarta una portada que no es JPEG y responde 404 si el libro no existe", async () => {
+    const basura: GenerarPortada = async (_pdf, destino) => {
+      await writeFile(`${destino}.jpg`, "no es una imagen");
+    };
+    const { aceptar, esperar, servidor } = await entorno(vi.fn<ProcesarTexto>(), basura);
+    const { id } = await aceptar(pdfSintetico({ paginas: 1 }));
+    await esperar(id, "listo");
+    const falsa = await servidor.inject({ method: "GET", url: `/libros/${id}/portada`, headers: CABECERAS });
+    expect(falsa.statusCode).toBe(404);
+    const inexistente = await servidor.inject({ method: "GET", url: `/libros/${randomUUID()}/portada`, headers: CABECERAS });
+    expect(inexistente.statusCode).toBe(404);
+  });
+
   it("acepta PDF por contenido, extrae las líneas intactas y usa el título de metadatos", async () => {
     const { aceptar, esperar, datos, base, procesarTexto } = await entorno();
     const pdf = pdfSintetico({ paginas: 2, titulo: "Titulo del PDF" });
     const aceptado = await aceptar(pdf, "../../añadido.bin");
     expect(aceptado.titulo).toBe("añadido");
-    const listo = await esperar(aceptado.id, "por-revisar");
+    const listo = await esperar(aceptado.id, "listo");
     expect(listo).toMatchObject({ paginas: 2, titulo: "Titulo del PDF", motivoError: null });
     expect(procesarTexto).toHaveBeenCalledExactlyOnceWith(base, listo.id, expect.any(Array), 2);
     const lineas = procesarTexto.mock.calls[0]?.[2];
@@ -103,15 +145,15 @@ describe("contexto documentos", () => {
     const { aceptar, esperar } = await entorno();
     const nombre = `${"n".repeat(150)}.pdf`;
     const primero = await aceptar(pdfSintetico(), nombre);
-    expect((await esperar(primero.id, "por-revisar")).titulo).toBe("n".repeat(120));
+    expect((await esperar(primero.id, "listo")).titulo).toBe("n".repeat(120));
     const segundo = await aceptar(pdfSintetico({ titulo: "m".repeat(150) }));
-    expect((await esperar(segundo.id, "por-revisar")).titulo).toBe("m".repeat(120));
+    expect((await esperar(segundo.id, "listo")).titulo).toBe("m".repeat(120));
   });
 
   it("omite tablas y pies de imagen identificados por la estructura del PDF", async () => {
     const { aceptar, esperar, procesarTexto } = await entorno();
     const { id } = await aceptar(pdfSinteticoEtiquetado());
-    await esperar(id, "por-revisar");
+    await esperar(id, "listo");
     const lineas = procesarTexto.mock.calls[0]?.[2];
     expect(lineas).toHaveLength(6);
     expect(lineas?.some(({ texto }) => texto.includes("Celda de la tabla") || texto.includes("Pie de la foto"))).toBe(false);
@@ -143,7 +185,7 @@ describe("contexto documentos", () => {
     expect(errorApi.safeParse(rechazada.json()).success).toBe(true);
     const admitida = await subir(grande, "prueba.pdf");
     expect(admitida.statusCode).toBe(202);
-    await esperar(libro.parse(admitida.json()).id, "por-revisar");
+    await esperar(libro.parse(admitida.json()).id, "listo");
     const otraRuta = await servidor.inject({
       method: "POST",
       url: "/control",
@@ -209,9 +251,9 @@ describe("contexto documentos", () => {
     const largo = await aceptar(pdfSintetico({ paginas: 180 }));
     const corto = await aceptar(pdfSintetico());
     expect((await servidor.inject("/salud")).statusCode).toBe(200);
-    await esperar(largo.id, "por-revisar", 30_000);
+    await esperar(largo.id, "listo", 30_000);
     expect(performance.now() - inicio).toBeLessThan(30_000);
-    await esperar(corto.id, "por-revisar");
+    await esperar(corto.id, "listo");
     expect(procesarTexto.mock.calls.map(([, id]) => id)).toEqual([largo.id, corto.id]);
     expect(procesarTexto.mock.calls[0]?.[2]).toHaveLength(1080);
     expect(procesarTexto.mock.calls[0]?.[2].at(-1)?.pagina).toBe(180);
@@ -221,7 +263,7 @@ describe("contexto documentos", () => {
     const { servidor, datos, base, aceptar, esperar } = await entorno();
     const primero = await aceptar(pdfSintetico(), "primero.pdf");
     const segundo = await aceptar(pdfSintetico(), "segundo.pdf");
-    await esperar(segundo.id, "por-revisar");
+    await esperar(segundo.id, "listo");
     base.prepare("INSERT INTO capitulos (id, libro_id, orden, titulo, incluido) VALUES (?, ?, ?, ?, ?)")
       .run("prueba", primero.id, 0, "Capítulo", 1);
     const carpeta = join(datos, "libros", primero.id);
@@ -244,7 +286,7 @@ describe("contexto documentos", () => {
     const borrado = await servidor.inject({ method: "DELETE", url: `/libros/${id}`, headers: CABECERAS });
     expect(borrado.statusCode).toBe(204);
     const otro = await aceptar(pdfSintetico());
-    await esperar(otro.id, "por-revisar");
+    await esperar(otro.id, "listo");
     expect(procesarTexto.mock.calls.map(([, libroId]) => libroId)).not.toContain(id);
     await expect(access(join(datos, "libros", id))).rejects.toThrow();
   });
@@ -257,7 +299,7 @@ describe("contexto documentos", () => {
     await writeFile(join(carpeta, "original.pdf"), pdfSintetico());
     base.prepare("INSERT INTO libros (id, titulo, estado, creado) VALUES (?, ?, ?, ?)")
       .run(id, "Pendiente", "procesando", new Date().toISOString());
-    const libro = await esperar(id, "por-revisar");
+    const libro = await esperar(id, "listo");
     expect(libro).toMatchObject({ paginas: 1, titulo: "Pendiente" });
   });
 

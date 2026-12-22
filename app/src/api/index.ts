@@ -1,7 +1,7 @@
 import {
-  actualizacionCapitulo, capitulo, errorApi, libro, listaCapitulos, listaLibros, listaVoces,
-  respuestaVinculacion, solicitudNarracion, solicitudVinculacion, trabajoNarracion,
-  type ActualizacionCapitulo, type SolicitudNarracion, type SolicitudVinculacion,
+  ajustesLectura, errorApi, libro, listaCapitulos, listaLibros, listaVoces, planLectura,
+  respuestaVinculacion, solicitudEscucha, solicitudVinculacion,
+  type AjustesLectura, type SolicitudEscucha, type SolicitudVinculacion,
 } from "@lector/contratos";
 import { z } from "zod";
 import { credencialVinculacion, normalizarDireccion } from "../dominio/conexion";
@@ -24,6 +24,8 @@ const rangoAudio = z.object({ desde: enteroNoNegativo, hasta: enteroNoNegativo, 
 const tiempoSolicitud = z.number().int().positive().max(2_147_483_647);
 const maximoJson = 16 * 1024 * 1024;
 const maximoAudioEnMemoria = 64 * 1024 * 1024;
+const maximoPortada = 5 * 1024 * 1024;
+const inicioJpeg = [0xff, 0xd8, 0xff];
 
 export class ErrorApi extends Error {
   constructor(public readonly codigo: string, mensaje: string, public readonly estado?: number) {
@@ -216,6 +218,10 @@ export function crearClienteApi(opciones: OpcionesClienteApi) {
   }
 
   const id = (valor: string) => entrada(identificador, valor);
+  const aceptado = async (respuesta: Response) => {
+    if (respuesta.status !== 202) throw respuestaInvalida(respuesta.status);
+    await respuesta.body?.cancel().catch(() => undefined);
+  };
   const vacio = (respuesta: Response) =>
     respuesta.status === 204 ? Promise.resolve() : Promise.reject(respuestaInvalida(respuesta.status));
 
@@ -235,18 +241,28 @@ export function crearClienteApi(opciones: OpcionesClienteApi) {
     },
     borrarLibro: async (libroId: string) => enviar(`/libros/${id(libroId)}`, { method: "DELETE" }, vacio),
     listarCapitulos: async (libroId: string) => enviar(`/libros/${id(libroId)}/capitulos`, {}, json(listaCapitulos)),
-    actualizarCapitulo: async (capituloId: string, cambios: ActualizacionCapitulo) => enviar(`/capitulos/${id(capituloId)}`,
-      cuerpoJson("PATCH", entrada(actualizacionCapitulo, cambios)), json(capitulo)),
-    establecerInclusion: async (capituloId: string, cambios: ActualizacionCapitulo) => enviar(`/capitulos/${id(capituloId)}`,
-      cuerpoJson("PATCH", entrada(actualizacionCapitulo, cambios)),
-      async (respuesta) => respuesta.status === 204 ? undefined : json(capitulo)(respuesta)),
     listarVoces: () => enviar("/voces", {}, json(listaVoces)),
-    crearNarracion: async (solicitud: SolicitudNarracion) => enviar("/narraciones",
-      cuerpoJson("POST", entrada(solicitudNarracion, solicitud)), json(trabajoNarracion)),
-    obtenerNarracion: async (narracionId: string, signal?: AbortSignal) =>
-      enviar(`/narraciones/${id(narracionId)}`, { signal }, json(trabajoNarracion)),
-    cancelarNarracion: async (narracionId: string) => enviar(`/narraciones/${id(narracionId)}`, { method: "DELETE" },
-      async (respuesta) => respuesta.status === 204 ? undefined : json(trabajoNarracion)(respuesta)),
+    ajustes: () => enviar("/ajustes", {}, json(ajustesLectura)),
+    guardarAjustes: async (ajustes: AjustesLectura) => {
+      const validos = entrada(ajustesLectura, ajustes);
+      return enviar("/ajustes", cuerpoJson("PUT", validos),
+        async (respuesta) => respuesta.status === 204 ? validos : json(ajustesLectura)(respuesta));
+    },
+    descargarPortada: async (libroId: string) => enviar(`/libros/${id(libroId)}/portada`, {}, async (respuesta): Promise<Uint8Array> => {
+      if (respuesta.headers.get("Content-Type")?.split(";")[0]?.trim() !== "image/jpeg") throw respuestaInvalida(respuesta.status);
+      const longitud = cabeceraEntera(respuesta.headers.get("Content-Length"));
+      if (longitud !== null && longitud > maximoPortada) throw respuestaInvalida(respuesta.status);
+      const trozos: Uint8Array[] = [];
+      const total = await leerBloques(respuesta, maximoPortada, (bloque) => { trozos.push(bloque.slice()); });
+      const datos = new Uint8Array(total);
+      let posicion = 0;
+      for (const trozo of trozos) {
+        datos.set(trozo, posicion);
+        posicion += trozo.byteLength;
+      }
+      if (!inicioJpeg.every((valor, indice) => datos[indice] === valor)) throw respuestaInvalida(respuesta.status);
+      return datos;
+    }, { archivo: true }),
     async descargarAudio(narracionId: string, opcionesDescarga: OpcionesDescargaAudio = {}) {
       const { desde, bytesEsperados } = entrada(opcionesAudio, opcionesDescarga);
       const headers = desde === 0 ? undefined : { Range: `bytes=${desde.toString()}-` };
@@ -256,6 +272,19 @@ export function crearClienteApi(opciones: OpcionesClienteApi) {
         const datos = new Uint8Array(tramo.longitud);
         await consumirTramo(respuesta, tramo, (bloque, posicion) => { datos.set(bloque, posicion - tramo.desde); });
         return { datos: datos.buffer, desde: tramo.desde, bytesTotales: tramo.bytesTotales };
+      }, { archivo: true });
+    },
+    planLectura: async (libroId: string, signal?: AbortSignal) =>
+      enviar(`/libros/${id(libroId)}/lectura`, { signal }, json(planLectura)),
+    informarEscucha: async (libroId: string, solicitud: SolicitudEscucha) => enviar(`/libros/${id(libroId)}/escucha`,
+      cuerpoJson("POST", entrada(solicitudEscucha, solicitud)), aceptado),
+    async descargarBloqueEn(bloqueId: string, escribir: EscribirBloqueAudio, opcionesDescarga: OpcionesDescargaAudio & { bytesEsperados: number }) {
+      const { desde, bytesEsperados } = entrada(opcionesAudioEn, opcionesDescarga);
+      const headers = desde === 0 ? undefined : { Range: `bytes=${desde.toString()}-` };
+      return enviar(`/bloques/${id(bloqueId)}/audio`, { headers }, async (respuesta): Promise<TramoAudio> => {
+        const tramo = metadatosTramo(respuesta, desde, bytesEsperados);
+        await consumirTramo(respuesta, tramo, escribir);
+        return { desde: tramo.desde, bytesTotales: tramo.bytesTotales };
       }, { archivo: true });
     },
     async descargarAudioEn(narracionId: string, escribir: EscribirBloqueAudio, opcionesDescarga: OpcionesDescargaAudio & { bytesEsperados: number }) {

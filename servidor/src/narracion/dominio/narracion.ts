@@ -1,6 +1,7 @@
 import type { Voz } from "@lector/contratos";
 
 export const pausa = 0.8;
+export const motivoMemoria = "Memoria insuficiente";
 const limite = 600;
 
 export interface VozConfigurada extends Voz {
