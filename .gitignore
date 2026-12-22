@@ -60,3 +60,7 @@ id_ed25519*
 
 pdfg-prueba/
 pdfs-prueba/
+
+servidor/datos/
+servidor/.env*
+!servidor/.env.example

@@ -1,2 +1,5 @@
+packages:
+  - contratos
+  - servidor
 allowBuilds:
   lefthook: false

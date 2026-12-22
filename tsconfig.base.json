@@ -1,11 +1,8 @@
 {
   "compilerOptions": {
     "target": "ES2023",
-    "jsx": "react-jsx",
     "lib": [
-      "ES2023",
-      "DOM",
-      "DOM.Iterable"
+      "ES2023"
     ],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
@@ -20,9 +17,5 @@
       "node"
     ],
     "allowImportingTsExtensions": true
-  },
-  "include": [
-    "src",
-    "tests"
-  ]
+  }
 }
