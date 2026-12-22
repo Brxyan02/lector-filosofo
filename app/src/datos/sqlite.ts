@@ -3,6 +3,7 @@ import { openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
 import { z } from "zod";
 import { avance, capituloLocal, descarga, prepararDescarga, trabajoLocal, type RepositorioBiblioteca } from "../dominio/biblioteca";
 import { direccionServidor, type RepositorioPreferencias } from "../dominio/conexion";
+import { velocidades, type RepositorioPreferenciasReproduccion } from "../dominio/reproductor";
 import { preferenciaTema } from "../dominio/tema";
 import { enteroNoNegativo, identificador } from "../dominio/validacion";
 import { migrar } from "./migraciones";
@@ -27,6 +28,8 @@ const filaDescarga = z.object({
 }).transform((fila) => descarga.parse({ ...fila, audio: fila.audio === null ? undefined : JSON.parse(fila.audio) as unknown }));
 
 const filaPreferencias = z.object({ direccion: direccionServidor.nullable(), tema: preferenciaTema, vozId: identificador.nullable() });
+const velocidadReproduccion = z.literal(velocidades);
+const filaVelocidad = z.object({ velocidad: velocidadReproduccion });
 const filaResumen = libro.extend({
   incluidos: enteroNoNegativo, narrados: enteroNoNegativo,
   capituloId: identificador.nullable(), ordenCapituloAvance: enteroNoNegativo.nullable(),
@@ -39,7 +42,7 @@ const filaResumen = libro.extend({
   avance: fila.capituloId === null ? null : avance.parse({ ...fila, libroId: fila.id }),
 }));
 
-export function crearRepositorioSqlite(base: SQLiteDatabase): RepositorioBiblioteca & RepositorioPreferencias {
+export function crearRepositorioSqlite(base: SQLiteDatabase): RepositorioBiblioteca & RepositorioPreferencias & RepositorioPreferenciasReproduccion {
   return {
     async guardarLibro(valor) {
       const dato = libro.parse(valor);
@@ -136,6 +139,13 @@ export function crearRepositorioSqlite(base: SQLiteDatabase): RepositorioBibliot
     },
     async guardarVoz(valor) {
       await base.runAsync("UPDATE preferencias SET vozId = ? WHERE id = ?", identificador.nullable().parse(valor), 1);
+    },
+    async obtenerVelocidad() {
+      const fila = filaVelocidad.parse(await base.getFirstAsync("SELECT velocidad FROM preferencias WHERE id = ?", 1));
+      return fila.velocidad;
+    },
+    async guardarVelocidad(velocidad) {
+      await base.runAsync("UPDATE preferencias SET velocidad = ? WHERE id = ?", velocidadReproduccion.parse(velocidad), 1);
     },
   };
 }

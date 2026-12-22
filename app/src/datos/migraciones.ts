@@ -60,6 +60,10 @@ const migraciones = [
     numero: 3,
     sql: "ALTER TABLE capitulos ADD COLUMN trabajo TEXT;",
   },
+  {
+    numero: 100,
+    sql: "ALTER TABLE preferencias ADD COLUMN velocidad REAL NOT NULL DEFAULT 1 CHECK (velocidad IN (0.75, 1, 1.25, 1.5, 2));",
+  },
 ];
 
 const filasMigraciones = z.array(z.object({ numero: z.number().int().positive() }));
@@ -69,7 +73,7 @@ export async function migrar(base: SQLiteDatabase): Promise<void> {
   for (const { numero, sql } of migraciones) {
     await base.withExclusiveTransactionAsync(async (transaccion) => {
       const aplicadas = filasMigraciones.parse(await transaccion.getAllAsync("SELECT numero FROM migraciones ORDER BY numero"));
-      if (!aplicadas.every((fila, indice) => migraciones.at(indice)?.numero === fila.numero)) {
+      if (!aplicadas.every((fila) => migraciones.some((migracion) => migracion.numero === fila.numero))) {
         throw new Error("La base de datos usa una versión incompatible.");
       }
       if (aplicadas.some((fila) => fila.numero === numero)) return;

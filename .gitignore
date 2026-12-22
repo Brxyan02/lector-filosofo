@@ -18,6 +18,7 @@ pgdata/
 .opencode/skills/
 .impeccable/
 .playwright-mcp/
+patches/*.rej
 
 android/
 ios/
