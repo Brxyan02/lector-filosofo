@@ -1,18 +1,17 @@
 import { useCallback, useRef, useState } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
 import { borrarFotoGuardada, elegirFotoPerfil } from "@/datos/foto-perfil";
 import { mensajeError } from "@/dominio/importacion";
 import { formatearTiempoEscuchado, nombrePerfil, type Estadisticas, type Perfil, type RepositorioPerfil } from "@/dominio/perfil";
 import { usarAplicacion } from "@/estado/aplicacion";
 import { usarCargaEnFoco } from "@/estado/carga-en-foco";
-import { Boton, EstadoCargando, EstadoError, medidas, Pantalla, Tarjeta, Texto, usarTema } from "@/ui";
+import { Boton, CampoTexto, EstadoCargando, EstadoError, FilaAjuste, medidas, Pantalla, Tarjeta, Texto, TituloSeccion } from "@/ui";
 import { FotoPerfil } from "@/ui/menu-lateral";
 
 function Estadistica({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
-    <View accessible accessibilityLabel={`${etiqueta}: ${valor}`} style={{ flexDirection: "row", justifyContent: "space-between", minHeight: 40, alignItems: "center" }}>
-      <Texto>{etiqueta}</Texto>
-      <Texto style={{ fontWeight: "700" }}>{valor}</Texto>
+    <View accessible accessibilityLabel={`${etiqueta}: ${valor}`}>
+      <FilaAjuste titulo={etiqueta} derecha={<Texto style={{ fontWeight: "700" }}>{valor}</Texto>} />
     </View>
   );
 }
@@ -20,7 +19,6 @@ function Estadistica({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 function ContenidoPerfil({ repositorio, inicial, estadisticas }: {
   repositorio: RepositorioPerfil; inicial: Perfil; estadisticas: Estadisticas;
 }) {
-  const { colores } = usarTema();
   const [perfil, cambiarPerfil] = useState(inicial);
   const [nombre, ponerNombre] = useState(inicial.nombre);
   const [mensaje, cambiarMensaje] = useState<string | null>(null);
@@ -73,21 +71,14 @@ function ContenidoPerfil({ repositorio, inicial, estadisticas }: {
       <Tarjeta>
         <View style={{ alignItems: "center", gap: medidas.espacio }}>
           <FotoPerfil perfil={perfil} tamano={112} />
-          <Boton etiqueta="Cambiar foto" variante="secundario" deshabilitado={ocupado} alPulsar={cambiarFoto} />
-          {perfil.foto !== null && <Boton etiqueta="Quitar foto" variante="secundario" deshabilitado={ocupado} alPulsar={quitarFoto} />}
+          <Boton etiqueta="Cambiar foto" icono="photo-camera" variante="secundario" deshabilitado={ocupado} alPulsar={cambiarFoto} />
+          {perfil.foto !== null && <Boton etiqueta="Quitar foto" icono="delete" variante="secundario" deshabilitado={ocupado} alPulsar={quitarFoto} />}
         </View>
-        <View style={{ gap: 4 }}>
-          <Texto>Nombre</Texto>
-          <TextInput accessibilityLabel="Nombre del perfil" maxLength={40} value={nombre} onChangeText={ponerNombre} editable={!ocupado}
-            placeholderTextColor={colores.secundario} style={{
-              minHeight: medidas.zonaTactil, borderRadius: medidas.radio, borderWidth: 2, padding: 12, fontSize: 16,
-              borderColor: colores.borde, color: colores.texto, backgroundColor: colores.fondo,
-            }} />
-        </View>
+        <CampoTexto etiqueta="Nombre" accessibilityLabel="Nombre del perfil" maxLength={40} value={nombre} onChangeText={ponerNombre} editable={!ocupado} />
         <Boton etiqueta="Guardar nombre" deshabilitado={ocupado || !cambiado} alPulsar={guardarNombre} />
       </Tarjeta>
+      <TituloSeccion>Estadísticas</TituloSeccion>
       <Tarjeta>
-        <Texto variante="titulo">Estadísticas</Texto>
         <Estadistica etiqueta="Tiempo escuchado" valor={formatearTiempoEscuchado(estadisticas.segundosEscuchados)} />
         <Estadistica etiqueta="Libros terminados" valor={estadisticas.librosTerminados.toString()} />
         <Estadistica etiqueta="Libros en escucha" valor={estadisticas.librosEnEscucha.toString()} />
