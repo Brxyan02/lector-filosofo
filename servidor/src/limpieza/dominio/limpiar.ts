@@ -1,8 +1,11 @@
 import { filtrarLineas, tamanoDelCuerpo, type LineaCruda, type LineaPreparada } from "./lineas.ts";
 import { anchoDelCuerpo, formarParrafos, interlineadoDelCuerpo } from "./parrafos.ts";
 
+export type TipoCapitulo = "contenido" | "prefacio" | "prologo" | "introduccion" | "nota" | "agradecimientos" | "otro";
+
 export interface CapituloLimpio {
   titulo: string;
+  tipo: TipoCapitulo;
   incluido: boolean;
   motivoOmitido: string | null;
   parrafos: string[];
@@ -35,6 +38,17 @@ const MAXIMO_PREFIJO = 80;
 
 function normalizarTitulo(texto: string): string {
   return texto.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+const TIPO_POR_PALABRA: ReadonlyMap<string, TipoCapitulo> = new Map([
+  ["prologo", "prologo"], ["prefacio", "prefacio"], ["introduccion", "introduccion"], ["nota", "nota"], ["notas", "nota"],
+  ["agradecimiento", "agradecimientos"], ["agradecimientos", "agradecimientos"],
+]);
+
+function tipoDeSeccion(titulo: string | null): TipoCapitulo {
+  if (titulo === null) return "otro";
+  const primeraPalabra = normalizarTitulo(titulo).trim().split(/[\s:.,–—-]/u, 1)[0] ?? "";
+  return TIPO_POR_PALABRA.get(primeraPalabra) ?? "otro";
 }
 
 function hayEspacio(distancia: number | undefined, cuerpo: number): boolean {
@@ -120,7 +134,7 @@ function dividirPorLongitud(parrafos: string[]): CapituloLimpio[] {
   let longitud = 0;
   let bloque: string[] = [];
   function agregarBloque() {
-    capitulos.push({ titulo: `Capítulo ${String(capitulos.length + 1)}`, incluido: true, motivoOmitido: null, parrafos: bloque });
+    capitulos.push({ titulo: `Capítulo ${String(capitulos.length + 1)}`, tipo: "contenido", incluido: true, motivoOmitido: null, parrafos: bloque });
     bloque = [];
     longitud = 0;
   }
@@ -149,6 +163,7 @@ export function limpiar(crudas: readonly LineaCruda[], totalPaginas: number): Ca
     if (seccion.titulo === null && inicio < 0) return dividirPorLongitud(parrafos);
     const motivoOmitido = seccion.clase === "omision" ? "Sección fuera del contenido principal"
       : seccion.clase !== "epilogo" && inicio >= 0 && indice < inicio ? "Antes del primer capítulo de contenido" : null;
-    return [{ titulo: seccion.titulo ?? "Material preliminar", incluido: motivoOmitido === null, motivoOmitido, parrafos }];
+    const tipo = motivoOmitido === null ? "contenido" : tipoDeSeccion(seccion.titulo);
+    return [{ titulo: seccion.titulo ?? "Material preliminar", tipo, incluido: tipo === "contenido", motivoOmitido, parrafos }];
   });
 }

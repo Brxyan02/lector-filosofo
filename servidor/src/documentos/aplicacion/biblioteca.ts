@@ -9,7 +9,7 @@ interface Libros {
   guardarNuevo(libro: Libro): void;
   buscar: (id: string) => Libro | undefined;
   listar: () => Libro[];
-  prepararRevision(id: string, titulo: string, paginas: number): void;
+  marcarListo(id: string, titulo: string, paginas: number): void;
   marcarError(id: string, motivo: string): void;
   borrar(id: string): boolean;
 }
@@ -18,6 +18,8 @@ interface Archivos {
   guardarOriginal(id: string, datos: Uint8Array): Promise<void>;
   leerOriginal(id: string, signal: AbortSignal): Promise<Uint8Array>;
   guardarLineas(id: string, lineas: readonly LineaCruda[]): Promise<void>;
+  generarPortada(id: string, signal: AbortSignal): Promise<void>;
+  leerPortada(id: string): Promise<Buffer | undefined>;
   borrar(id: string): Promise<void>;
 }
 
@@ -44,7 +46,9 @@ export function crearBiblioteca({ libros, archivos, extraer, procesarTexto, cede
       await archivos.guardarLineas(libro.id, lineas);
       signal.throwIfAborted();
       procesarTexto(libro.id, lineas, paginas);
-      libros.prepararRevision(libro.id, titulo ?? libro.titulo, paginas);
+      await archivos.generarPortada(libro.id, signal).catch(() => undefined);
+      signal.throwIfAborted();
+      libros.marcarListo(libro.id, titulo ?? libro.titulo, paginas);
     } catch (error) {
       if (signal.aborted) return;
       const motivo = error instanceof PdfRechazado ? error.motivo : "No se pudo procesar el texto";
@@ -76,6 +80,7 @@ export function crearBiblioteca({ libros, archivos, extraer, procesarTexto, cede
     buscar: libros.buscar,
     listar: libros.listar,
     pendientes: () => pendientes,
+    leerPortada: (id: string) => archivos.leerPortada(id),
     reanudarPendientes() {
       for (const libro of libros.listar().reverse()) {
         if (libro.estado === "procesando") encolar(libro.id);

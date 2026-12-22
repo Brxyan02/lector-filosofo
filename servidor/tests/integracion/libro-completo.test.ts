@@ -44,7 +44,7 @@ describe("recorrido de un libro por el servidor", () => {
     });
     expect(subida.statusCode).toBe(202);
     const subido = libro.parse(subida.json());
-    expect(await esperarEstado(servidor, subido.id)).toBe("por-revisar");
+    expect(await esperarEstado(servidor, subido.id)).toBe("listo");
 
     const capitulos = listaCapitulos.parse(
       (await servidor.inject({ method: "GET", url: `/libros/${subido.id}/capitulos`, headers: CABECERAS })).json(),
