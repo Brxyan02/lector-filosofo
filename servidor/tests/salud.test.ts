@@ -10,10 +10,10 @@ describe("salud del servidor", () => {
     await servidor.close();
   });
 
-  it("responde 404 sin detalles en una ruta inexistente", async () => {
+  it("responde 401 en una ruta inexistente sin credencial", async () => {
     const servidor = crearServidor();
     const respuesta = await servidor.inject({ method: "GET", url: "/nada" });
-    expect(respuesta.statusCode).toBe(404);
+    expect(respuesta.statusCode).toBe(401);
     await servidor.close();
   });
 });

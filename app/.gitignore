@@ -44,3 +44,7 @@ example
 
 /android
 /ios
+# @generated expo skills start
+.agents/skills/expo-sqlite
+.claude/skills/expo-sqlite
+# @generated expo skills end
