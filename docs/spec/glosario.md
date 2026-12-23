@@ -22,6 +22,7 @@ Los nombres del código siguen estos términos.
 | Vinculación | Acuerdo entre un celular y el servidor mediante un código |
 | Código de vinculación | Número de un solo uso y con caducidad que muestra el servidor |
 | Dispositivo vinculado | Celular autorizado por el servidor |
+| Canción de fondo | Audio que suena en bucle bajo la narración; el servidor lo prepara al subirlo |
 | Ajustes | Pantalla de voz, tema y conexión con el servidor |
 
 ## Estados
