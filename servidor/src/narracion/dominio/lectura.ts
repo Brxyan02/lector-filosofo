@@ -33,11 +33,11 @@ export function duracionEstimada(caracteres: number) {
   return caracteres / caracteresPorSegundo;
 }
 
-export function dividirEnBloques(parrafos: readonly ParrafoMedido[]): RangoBloque[] {
+export function dividirEnBloques(parrafos: readonly ParrafoMedido[], limite = caracteresPorBloque): RangoBloque[] {
   const bloques: RangoBloque[] = [];
   let actual: RangoBloque | undefined;
   for (const { orden, caracteres } of parrafos) {
-    if (actual && actual.caracteres + caracteres <= caracteresPorBloque) {
+    if (actual && actual.caracteres + caracteres <= limite) {
       actual.parrafoFin = orden;
       actual.caracteres += caracteres;
       continue;

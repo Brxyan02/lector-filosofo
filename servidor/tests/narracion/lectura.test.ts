@@ -7,6 +7,12 @@ import {
 const parrafos = (...tamanos: number[]) => tamanos.map((caracteres, orden) => ({ orden, caracteres }));
 
 describe("dividirEnBloques", () => {
+  it("acepta un límite de caracteres distinto del predeterminado", () => {
+    const bloques = dividirEnBloques(parrafos(400, 600, 39, 165, 15), 1000);
+    expect(bloques.map(({ parrafoInicio, parrafoFin }) => [parrafoInicio, parrafoFin])).toEqual([[0, 1], [2, 4]]);
+    expect(dividirEnBloques(parrafos(400, 600, 39, 165, 15), 1500)).toHaveLength(1);
+  });
+
   it("agrupa párrafos consecutivos sin superar el límite", () => {
     expect(dividirEnBloques(parrafos(4000, 4000, 4000, 100))).toEqual([
       { orden: 0, parrafoInicio: 0, parrafoFin: 1, caracteres: 8000 },
