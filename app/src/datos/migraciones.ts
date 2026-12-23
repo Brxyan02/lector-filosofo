@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import { z } from "zod";
 import { migracionesDeBloques } from "./migraciones-bloques";
+import { migracionesDeSonido } from "./migraciones-sonido";
 
 const migraciones = [
   {
@@ -90,6 +91,7 @@ const migraciones = [
       INSERT INTO perfil (id) VALUES (1);
     `,
   },
+  ...migracionesDeSonido,
 ];
 
 const filasMigraciones = z.array(z.object({ numero: z.number().int().positive() }));

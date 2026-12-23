@@ -1,7 +1,7 @@
 import type { EventoDeAudio, MotorDeAudio, Velocidad } from "../dominio/reproductor";
 
 export function crearMotorEnMemoria(): MotorDeAudio & {
-  leer(): { uri: string; segundo: number; reproduciendo: boolean; velocidad: Velocidad; precargados: string[]; cargas: string[] };
+  leer(): { uri: string; segundo: number; reproduciendo: boolean; velocidad: Velocidad; volumen: number; precargados: string[]; cargas: string[] };
   informar(segundo: number, tipo?: "posicion" | "reproduccion" | "pausa" | "fin"): Promise<void>;
   fallarProximaCarga(): void;
 } {
@@ -9,6 +9,7 @@ export function crearMotorEnMemoria(): MotorDeAudio & {
   let segundo = 0;
   let reproduciendo = false;
   let velocidad: Velocidad = 1;
+  let volumen = 1;
   let fallar = false;
   const precargados: string[] = [];
   const cargas: string[] = [];
@@ -31,12 +32,13 @@ export function crearMotorEnMemoria(): MotorDeAudio & {
     liberar() { reproduciendo = false; },
     saltar(destino) { segundo = destino; return Promise.resolve(); },
     cambiarVelocidad(ritmo) { velocidad = ritmo; },
+    cambiarVolumen(nuevo) { volumen = nuevo; },
     suscribir(recibir) {
       observadores.add(recibir);
       return () => { observadores.delete(recibir); };
     },
     fallarProximaCarga() { fallar = true; },
-    leer: () => ({ uri, segundo, reproduciendo, velocidad, precargados, cargas }),
+    leer: () => ({ uri, segundo, reproduciendo, velocidad, volumen, precargados, cargas }),
     async informar(posicion, tipo = "posicion") {
       segundo = posicion;
       if (tipo === "fin" || tipo === "pausa") reproduciendo = false;

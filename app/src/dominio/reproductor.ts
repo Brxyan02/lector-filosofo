@@ -49,6 +49,7 @@ export interface MotorDeAudio {
   saltar(segundo: number): Promise<void>;
   liberar(): void;
   cambiarVelocidad(velocidad: Velocidad): void;
+  cambiarVolumen(volumen: number): void;
   suscribir(recibir: (evento: EventoDeAudio) => void | Promise<void>): () => void;
 }
 
@@ -67,6 +68,7 @@ export interface OpcionesReproductor {
   partes: readonly ParteDeTexto[];
   avance: Avance | null;
   velocidad: Velocidad;
+  volumen?: number;
   reloj: () => number;
   temporizador: Temporizador;
   motor: MotorDeAudio;
@@ -504,6 +506,7 @@ export function crearReproductor(opciones: OpcionesReproductor) {
       return () => { observadores.delete(avisar); };
     },
     abrir: () => ejecutar(async () => {
+      if (opciones.volumen !== undefined) motor.cambiarVolumen(opciones.volumen);
       const inicio = opciones.avance === null ? null : ubicarAvance(linea, opciones.avance);
       await colocar(inicio ?? 0);
       if (estaCerrado()) return;
@@ -576,6 +579,9 @@ export function crearReproductor(opciones: OpcionesReproductor) {
         actualizar({ aviso: "No se pudo cambiar la velocidad." });
       }
     }),
+    cambiarVolumen(volumen: number) {
+      if (!estaCerrado()) motor.cambiarVolumen(Math.min(1, Math.max(0, volumen)));
+    },
     programarApagado: (minutos: MinutosDeApagado | null) => ejecutar(() => {
       cancelarApagado?.();
       cancelarApagado = undefined;

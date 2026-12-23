@@ -174,8 +174,8 @@ function BotonReproducir({ sonando, ocupado, alPulsar }: { sonando: boolean; ocu
   );
 }
 
-function Controles({ estado, reproductor, elegirOpcion }: {
-  estado: EstadoReproductor; reproductor: Reproductor; elegirOpcion: (opcion: Opcion) => void;
+function Controles({ estado, reproductor, elegirOpcion, musica }: {
+  estado: EstadoReproductor; reproductor: Reproductor; elegirOpcion: (opcion: Opcion) => void; musica?: ControlesDeMusica;
 }) {
   const sonando = estado.estado === "reproduciendo" || (estado.quiereReproducir && (estado.estado === "generando" || estado.estado === "descargando"));
   const indice = estado.parte?.indice ?? 0;
@@ -199,6 +199,11 @@ function Controles({ estado, reproductor, elegirOpcion }: {
           alPulsar={() => { elegirOpcion("apagado"); }} />
         <Chip icono="format-list-bulleted" accesibilidad={`Elegir parte. Parte actual: ${estado.parte?.titulo ?? "ninguna"}`}
           deshabilitado={estado.linea.partes.length === 0} alPulsar={() => { elegirOpcion("partes"); }} />
+        {musica !== undefined && (
+          <Chip icono={musica.fallo ? "music-off" : "music-note"}
+            accesibilidad={musica.fallo ? "Música de fondo. No se pudo preparar la música" : "Música de fondo"}
+            alPulsar={musica.abrir} />
+        )}
       </View>
     </>
   );
@@ -235,10 +240,16 @@ function OpcionesDeEscucha({ opcion, estado, reproductor, cerrar }: {
   );
 }
 
-export function ReproductorEnPantalla({ titulo, portadaUri, reproductor }: {
+export interface ControlesDeMusica {
+  fallo: boolean;
+  abrir: () => void;
+}
+
+export function ReproductorEnPantalla({ titulo, portadaUri, reproductor, musica }: {
   titulo: string;
   portadaUri: string | null;
   reproductor: Reproductor;
+  musica?: ControlesDeMusica;
 }) {
   const estado = useSyncExternalStore(reproductor.suscribir, reproductor.leer);
   const { colores } = usarTema();
@@ -263,7 +274,7 @@ export function ReproductorEnPantalla({ titulo, portadaUri, reproductor }: {
         {estado.error !== null && <EstadoError mensaje={estado.error} reintentar={() => { void reproductor.reintentar(); }} />}
         {espera && <EstadoDeEspera estado={estado} />}
         <BarraDeProgreso linea={estado.linea} posicion={estado.posicion} alSaltar={(segundo) => { void reproductor.saltarA(segundo); }} />
-        <Controles {...{ estado, reproductor, elegirOpcion }} />
+        <Controles {...{ estado, reproductor, elegirOpcion, musica }} />
       </ScrollView>
       <Modal visible={opcion !== null} transparent animationType="slide" onRequestClose={cerrar}>
         <Pressable accessibilityLabel="Cerrar" accessibilityRole="button" onPress={cerrar} style={{ flex: 1, backgroundColor: "#00000066" }} />
