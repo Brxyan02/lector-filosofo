@@ -165,6 +165,8 @@ describe("preparación para bucle", () => {
   it("la canción preparada no queda en silencio ni al inicio ni al final", async () => {
     const { aceptar, pedir } = await entorno();
     const guardada = await aceptar(await audioSintetico("wav", tono(4)), "bucle.wav");
+    expect(guardada.duracion).toBeGreaterThan(2.6);
+    expect(guardada.duracion).toBeLessThan(2.75);
     const muestras = await decodificar((await pedir(`/musica/${guardada.id}/audio`)).rawPayload);
     const pico = (trozo: Float32Array) => trozo.reduce((maximo, m) => Math.max(maximo, Math.abs(m)), 0);
     expect(pico(muestras.subarray(4000, 6000))).toBeGreaterThan(0.05);
