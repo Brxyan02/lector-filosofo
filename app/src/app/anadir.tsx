@@ -1,5 +1,5 @@
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClienteApi } from "@/api";
 import { seleccionarPdf } from "@/datos/seleccionar-pdf";
 import type { RepositorioBiblioteca } from "@/dominio/biblioteca";
@@ -9,6 +9,7 @@ import { Boton, EstadoCargando, EstadoError, Pantalla, Tarjeta, Texto, TituloSec
 
 function ImportarPdf({ api, biblioteca }: { api: ClienteApi; biblioteca: RepositorioBiblioteca }) {
   const router = useRouter();
+  const { elegir } = useLocalSearchParams();
   const intento = useRef<AbortController | null>(null);
   const [fase, cambiarFase] = useState<"seleccionando" | "subiendo" | "procesando" | null>(null);
   const [error, cambiarError] = useState<string | null>(null);
@@ -23,7 +24,10 @@ function ImportarPdf({ api, biblioteca }: { api: ClienteApi; biblioteca: Reposit
     const cancelado = () => control.signal.aborted;
     const ejecutar = async () => {
       const pdf = await seleccionarPdf();
-      if (pdf === null || cancelado()) return;
+      if (pdf === null || cancelado()) {
+        if (elegir === "1" && !cancelado()) router.back();
+        return;
+      }
       cambiarFase("subiendo");
       const creado = await api.crearLibro(pdf.nombre, pdf.contenido);
       await biblioteca.guardarLibro(creado);
@@ -46,6 +50,13 @@ function ImportarPdf({ api, biblioteca }: { api: ClienteApi; biblioteca: Reposit
       cambiarFase(null);
     });
   };
+
+  const automatico = useRef(elegir === "1");
+  useEffect(() => {
+    if (!automatico.current) return;
+    automatico.current = false;
+    importar();
+  });
 
   return (
     <>

@@ -5,10 +5,11 @@ import { archivosBloques } from "@/datos/archivos-bloques";
 import { crearFuenteDeBloques } from "@/datos/fuente-de-bloques";
 import { crearMotorExpoAudio } from "@/datos/motor-expo-audio";
 import { leerLibroParaReproducir } from "@/datos/reproduccion-local";
-import { crearGestorDescargasBloques, type GestorDescargasBloques } from "@/dominio/descargas-bloques";
+import type { GestorDescargasBloques } from "@/dominio/descargas-bloques";
 import { crearReproductor, type Reproductor, type Velocidad } from "@/dominio/reproductor";
 import { identificador } from "@/dominio/validacion";
 import { usarAplicacion } from "@/estado/aplicacion";
+import { gestorDeDescargas } from "@/estado/gestor-descargas";
 import { usarPortada } from "@/estado/portadas";
 import { usarCargaEnFoco } from "@/estado/carga-en-foco";
 import { BotonIcono, EstadoCargando, EstadoError, EstadoVacio, Pantalla, medidas, usarTema } from "@/ui";
@@ -71,7 +72,7 @@ function SesionDeEscucha({ lectura, velocidad, aplicacion }: {
   const { biblioteca, bloques, api, preferenciasReproduccion, inicio, perfil } = aplicacion;
   const portadaUri = usarPortada(lectura.libro.id);
   const [reproductor, cambiarReproductor] = useState<Reproductor | null>(null);
-  const gestor = useMemo(() => crearGestorDescargasBloques({ api, archivos: archivosBloques, repositorio: bloques }), [api, bloques]);
+  const gestor = useMemo(() => gestorDeDescargas(api, bloques), [api, bloques]);
   useEffect(() => {
     let sesionActual: Reproductor | null = null;
     const sesion = crearReproductor({
