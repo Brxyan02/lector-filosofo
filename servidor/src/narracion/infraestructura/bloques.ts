@@ -2,10 +2,13 @@ import { ajustesLectura, planLectura, solicitudEscucha, type AjustesLectura, typ
 import { z } from "zod";
 import { ErrorDeNegocio, enTransaccion, type BaseDeDatos } from "../../nucleo/index.ts";
 import {
-  dividirEnBloques, duracionEstimada, elegirVentana, tiposLegibles, type UbicacionBloque,
+  caracteresPorBloque, dividirEnBloques, duracionEstimada, elegirVentana, tiposLegibles, type UbicacionBloque,
 } from "../dominio/lectura.ts";
 import { sumarPausas } from "../dominio/narracion.ts";
 import { identificador } from "./voces.ts";
+
+const limiteDeBloque = z.coerce.number().int().min(200).max(20000).default(caracteresPorBloque)
+  .parse(process.env.BLOQUE_CARACTERES === "" ? undefined : process.env.BLOQUE_CARACTERES);
 
 const interruptor = z.number().transform(valor => valor === 1);
 const filaAjustes = z.object({
@@ -69,7 +72,7 @@ export function bloques(base: BaseDeDatos) {
         WHERE capitulo_id=? AND length(texto)>0 ORDER BY orden`).all(capituloId)
         .map(fila => z.object({ orden: z.number(), caracteres: z.number() }).parse(fila));
       enTransaccion(base, () => {
-        for (const rango of dividirEnBloques(parrafos)) {
+        for (const rango of dividirEnBloques(parrafos, limiteDeBloque)) {
           base.prepare(`INSERT OR IGNORE INTO bloques(id,capitulo_id,orden,parrafo_inicio,parrafo_fin,caracteres)
             VALUES (?,?,?,?,?,?)`).run(
             `${capituloId}-${String(rango.orden)}`, capituloId, rango.orden, rango.parrafoInicio,
