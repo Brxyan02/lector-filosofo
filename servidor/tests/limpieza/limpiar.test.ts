@@ -362,4 +362,29 @@ describe("limpieza", () => {
     expect(resultado).toContain("Leí a Huxley. Después descansé, sin prisa.");
     expect(resultado).not.toMatch(/\[\d+\]/u);
   });
+
+  it("separa un encabezado corto sin punto, como una fecha, del párrafo que le sigue", () => {
+    const lineas = [
+      linea("3 de enero", 100),
+      linea("Estoy escribiendo un ensayo sobre insectos y he abandonado otra idea.", 114),
+      linea("Después salí a pasear por el campo con mi hermano.", 128),
+      linea("17 de enero", 160),
+      linea("Hoy he visto un jilguero cerca del río.", 174),
+    ];
+    const parrafos = limpiar(lineas, 1).flatMap((capitulo) => capitulo.parrafos);
+    expect(parrafos).toEqual([
+      "3 de enero",
+      "Estoy escribiendo un ensayo sobre insectos y he abandonado otra idea. Después salí a pasear por el campo con mi hermano.",
+      "17 de enero",
+      "Hoy he visto un jilguero cerca del río.",
+    ]);
+  });
+
+  it("no parte un párrafo corriente en una línea corta sin punto", () => {
+    const lineas = [
+      linea("    El camino seguía hacia el norte y", 100),
+      linea("terminaba en el mar.", 114),
+    ];
+    expect(texto(lineas)).toBe("El camino seguía hacia el norte y terminaba en el mar.");
+  });
 });

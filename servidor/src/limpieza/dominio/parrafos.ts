@@ -29,7 +29,18 @@ function terminaEnRenglonCorto(anterior: LineaPreparada, actual: LineaPreparada,
     FIN_DE_ORACION.test(anterior.texto) && INICIO_DE_ORACION.test(actual.texto);
 }
 
+const MAXIMO_ENCABEZADO = 40;
+const MAXIMAS_PALABRAS_ENCABEZADO = 6;
+
+function esEncabezadoCorto(linea: LineaPreparada, ancho: number): boolean {
+  const texto = linea.texto.trim();
+  const cortoParaElCuerpo = ancho < ANCHO_MINIMO_CONFIABLE || texto.length < ancho * 0.5;
+  return cortoParaElCuerpo && !/[.…]{2,}/u.test(texto) && texto.length <= MAXIMO_ENCABEZADO && !/[.,;:!?…»”"')\]]$/u.test(texto) &&
+    /^[\p{Lu}\p{Nd}¿¡«"“]/u.test(texto) && texto.split(/\s+/u).length <= MAXIMAS_PALABRAS_ENCABEZADO;
+}
+
 function empiezaParrafo(anterior: LineaPreparada, actual: LineaPreparada, interlineado: number, ancho: number): boolean {
+  if (esEncabezadoCorto(anterior, ancho) && (actual.sangria >= anterior.sangria + 2 || INICIO_DE_ORACION.test(actual.texto.trim()) || /^[[…]/u.test(actual.texto.trim()))) return true;
   if (!/\.[»”"'’)\]]*$/u.test(anterior.texto)) return false;
   if (actual.sangria >= anterior.sangria + 2) return true;
   if (terminaEnRenglonCorto(anterior, actual, ancho)) return true;
