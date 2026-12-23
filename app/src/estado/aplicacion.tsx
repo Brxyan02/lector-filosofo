@@ -9,6 +9,7 @@ import { crearConexion, type EstadoConexion, type Preferencias, type Vinculacion
 import type { RepositorioInicio } from "../dominio/inicio";
 import type { RepositorioPerfil } from "../dominio/perfil";
 import type { RepositorioPreferenciasReproduccion } from "../dominio/reproductor";
+import type { RepositorioSonido } from "../dominio/sonido";
 import type { PreferenciaTema } from "../dominio/tema";
 
 let inicio: ReturnType<typeof prepararAplicacion> | undefined;
@@ -33,6 +34,7 @@ interface Aplicacion {
   bloques: RepositorioBloques;
   inicio: RepositorioInicio;
   perfil: RepositorioPerfil;
+  sonido: RepositorioSonido;
   api: ClienteApi | null;
   vinculado: boolean;
   preferencias: Preferencias;
@@ -94,6 +96,7 @@ export function ProveedorAplicacion({ children }: { children: ReactNode }) {
     bloques: carga.servicios.datos,
     inicio: carga.servicios.datos,
     perfil: carga.servicios.datos,
+    sonido: carga.servicios.datos,
     preferencias: carga.preferencias,
     preferenciasReproduccion: carga.servicios.datos,
     vinculado: carga.conexion.vinculado,
