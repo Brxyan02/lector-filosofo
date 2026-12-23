@@ -44,6 +44,7 @@ servidor/datos/
   libros/<id>/original.pdf
   libros/<id>/capitulos/<n>.m4a
   voces/<id>/referencia.wav
+  musica/<id>.m4a
 ```
 
 Ruta configurable con la variable `DATOS`. Todo lo de esta carpeta está ignorado por git.
@@ -58,6 +59,7 @@ Un contexto por módulo, cada uno con `dominio/`, `aplicacion/` e `infraestructu
 | `documentos` | 02 |
 | `limpieza` | 03 |
 | `narracion` | 04 |
+| `musica` | 06 |
 
 La biblioteca, el reproductor y la interfaz son de la app. Un contexto solo usa a otro a través de su `index.ts`.
 
@@ -87,6 +89,10 @@ La subida (`POST /libros`) recibe el PDF en bruto con `Content-Type: application
 | `GET /libros/:id/lectura` | Plan de lectura: partes legibles y sus bloques | 04 |
 | `POST /libros/:id/escucha` | Informar el punto de escucha y activar el planificador | 04 |
 | `GET /bloques/:id/audio` | Descargar el audio de un bloque, con soporte de rangos | 04 |
+| `POST /musica` | Subir una canción de fondo (cuerpo en bruto de audio, cabecera `X-Nombre-Archivo`); responde `201` con la canción | 06 |
+| `GET /musica` | Lista de canciones, por orden de creación | 06 |
+| `GET /musica/:id/audio` | Descargar la canción preparada (`audio/mp4`), con soporte de rangos | 06 |
+| `DELETE /musica/:id` | Borrar una canción y su archivo | 06 |
 
 ## Reglas
 
