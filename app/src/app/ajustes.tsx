@@ -3,11 +3,12 @@ import type { AjustesLectura } from "@lector/contratos";
 import { Alert, View } from "react-native";
 import { ErrorApi, type ClienteApi } from "@/api";
 import { cambiarInterruptor, tiposDeParte } from "@/dominio/ajustes-lectura";
+import type { AjustesDeSonido, ClaveDeVolumen } from "@/dominio/sonido";
 import type { RepositorioBiblioteca } from "@/dominio/biblioteca";
 import type { PreferenciaTema } from "@/dominio/tema";
 import { usarAplicacion } from "@/estado/aplicacion";
 import { usarCargaEnFoco } from "@/estado/carga-en-foco";
-import { Boton, CampoTexto, EstadoCargando, EstadoError, EstadoVacio, FilaAjuste, Icono, InterruptorAjuste, Pantalla, Segmentado, Tarjeta, Texto, TituloSeccion, usarTema } from "@/ui";
+import { Boton, CampoTexto, Deslizador, EstadoCargando, EstadoError, EstadoVacio, FilaAjuste, Icono, InterruptorAjuste, Pantalla, Segmentado, Tarjeta, Texto, TituloSeccion, usarTema } from "@/ui";
 
 const temas: readonly { valor: PreferenciaTema; etiqueta: string }[] = [
   { valor: "sistema", etiqueta: "Sistema" }, { valor: "claro", etiqueta: "Claro" }, { valor: "oscuro", etiqueta: "Oscuro" },
@@ -111,6 +112,47 @@ function OpcionesVoz({ api, seleccion, alElegir, deshabilitado }: {
   );
 }
 
+function Sonido({ repositorio }: { repositorio: AplicacionLista["sonido"] }) {
+  const cargar = useCallback(() => repositorio.obtenerSonido(), [repositorio]);
+  const { carga, reintentar } = usarCargaEnFoco(cargar);
+  const [local, cambiarLocal] = useState<AjustesDeSonido | null>(null);
+  const [error, cambiarError] = useState<string | null>(null);
+  const actuales = local ?? (carga.estado === "lista" ? carga.datos : null);
+  const cambiar = (clave: ClaveDeVolumen, valor: number) => {
+    if (actuales !== null) cambiarLocal({ ...actuales, [clave]: valor });
+  };
+  const guardar = (clave: ClaveDeVolumen, valor: number) => {
+    if (actuales === null) return;
+    const nuevos = { ...actuales, [clave]: valor };
+    cambiarLocal(nuevos);
+    cambiarError(null);
+    void repositorio.guardarSonido(nuevos).catch(() => {
+      cambiarError("No se pudo guardar el volumen. Inténtalo de nuevo.");
+    });
+  };
+  return (
+    <>
+      <TituloSeccion>Sonido</TituloSeccion>
+      <Tarjeta>
+        {carga.estado === "cargando" && actuales === null && <EstadoCargando mensaje="Cargando el sonido…" />}
+        {carga.estado === "error" && actuales === null && <EstadoError mensaje="No se pudieron cargar los volúmenes." reintentar={reintentar} />}
+        {error !== null && <EstadoError mensaje={error} />}
+        {actuales !== null && (
+          <>
+            <Texto variante="secundario">Los dos volúmenes dependen del volumen del teléfono: si lo bajas, bajan ambos.</Texto>
+            <Texto>Volumen de lectura</Texto>
+            <Deslizador etiqueta="Volumen de lectura" valor={actuales.volumenLectura}
+              alCambiar={(valor) => { cambiar("volumenLectura", valor); }} alTerminar={(valor) => { guardar("volumenLectura", valor); }} />
+            <Texto>Volumen de la música de fondo</Texto>
+            <Deslizador etiqueta="Volumen de la música de fondo" valor={actuales.volumenFondo}
+              alCambiar={(valor) => { cambiar("volumenFondo", valor); }} alTerminar={(valor) => { guardar("volumenFondo", valor); }} />
+          </>
+        )}
+      </Tarjeta>
+    </>
+  );
+}
+
 type AplicacionLista = Extract<ReturnType<typeof usarAplicacion>, { estado: "lista" }>;
 
 function ContenidoAjustes({ aplicacion }: { aplicacion: AplicacionLista }) {
@@ -181,6 +223,7 @@ function ContenidoAjustes({ aplicacion }: { aplicacion: AplicacionLista }) {
               ejecutar("Guardando la voz…", () => aplicacion.elegirVoz(vozId), "No se pudo guardar la voz.");
             }} />}
       </Tarjeta>
+      <Sonido repositorio={aplicacion.sonido} />
       <TituloSeccion>Tema</TituloSeccion>
       <Tarjeta>
         <Segmentado etiqueta="Tema de la aplicación" opciones={temas} valor={aplicacion.preferencias.tema} deshabilitado={operacion !== null}

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Modal, Pressable, View } from "react-native";
+import { Modal, Pressable, ScrollView, View } from "react-native";
 import { Boton, Icono, Texto, type NombreIcono } from "./componentes";
 import { medidas } from "./paletas";
 import { usarTema } from "./tema";
@@ -71,6 +71,26 @@ export function Dialogo({ visible, titulo, mensaje, etiquetaConfirmar, peligroso
               <Boton etiqueta={etiquetaConfirmar} variante={peligroso ? "peligro" : "principal"} alPulsar={alConfirmar} />
             )}
           </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export function VentanaFlotante({ visible, titulo, alCerrar, children }: {
+  visible: boolean; titulo: string; alCerrar: () => void; children: ReactNode;
+}) {
+  const { colores } = usarTema();
+  return (
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={alCerrar}>
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: medidas.margen * 1.5 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar" onPress={alCerrar}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: velo }} />
+        <View accessibilityViewIsModal style={{
+          width: "100%", maxWidth: 360, maxHeight: "80%", backgroundColor: colores.superficie, borderRadius: medidas.radio * 2, padding: 12, gap: 2,
+        }}>
+          <Texto variante="titulo" numberOfLines={1} style={{ paddingHorizontal: 12, paddingVertical: 8 }}>{titulo}</Texto>
+          <ScrollView contentContainerStyle={{ gap: 2 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
         </View>
       </View>
     </Modal>

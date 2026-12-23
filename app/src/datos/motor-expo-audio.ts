@@ -35,6 +35,7 @@ export function crearMotorExpoAudio(): MotorDeAudio {
   let activo = false;
   let metadatos: MetadatosDeAudio | undefined;
   let uriActual = "";
+  let volumenActual = 1;
 
   function emitir(evento: EventoDeAudio) {
     for (const recibir of escuchas) void recibir(evento);
@@ -99,6 +100,7 @@ export function crearMotorExpoAudio(): MotorDeAudio {
         if (generacion !== inicio) return;
         void requestNotificationPermissionsAsync().catch(() => undefined);
         reproductor = createAudioPlayer(null, { updateInterval: 250 });
+        reproductor.volume = volumenActual;
         desuscribir = escuchar(reproductor);
       }
       const actual = reproductor;
@@ -151,6 +153,10 @@ export function crearMotorExpoAudio(): MotorDeAudio {
     },
     async saltar(segundo) { await reproductor?.seekTo(segundo); },
     cambiarVelocidad(velocidad) { reproductor?.setPlaybackRate(velocidad); },
+    cambiarVolumen(volumen) {
+      volumenActual = volumen;
+      if (reproductor !== undefined) reproductor.volume = volumen;
+    },
     liberar() {
       generacion++;
       abortarCarga?.();

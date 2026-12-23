@@ -1,5 +1,5 @@
 import {
-  ajustesLectura, errorApi, libro, listaCapitulos, listaLibros, listaVoces, planLectura,
+  ajustesLectura, cancion, errorApi, listaCanciones, libro, listaCapitulos, listaLibros, listaVoces, planLectura,
   respuestaVinculacion, solicitudEscucha, solicitudVinculacion,
   type AjustesLectura, type SolicitudEscucha, type SolicitudVinculacion,
 } from "@lector/contratos";
@@ -16,6 +16,11 @@ const nuevoPdf = z.object({
     const inicio = new Uint8Array(datos, 0, 5);
     return [37, 80, 68, 70, 45].every((valor, indice) => inicio.at(indice) === valor);
   }),
+});
+const maximoBytesAudio = 50 * 1024 * 1024;
+const nuevaCancion = z.object({
+  nombre: z.string().trim().min(1).max(255).refine((valor) => !/[\uD800-\uDFFF\p{Cc}]/u.test(valor)),
+  datos: z.instanceof(ArrayBuffer).refine((datos) => datos.byteLength > 0 && datos.byteLength <= maximoBytesAudio),
 });
 const opcionesAudio = z.object({ desde: enteroNoNegativo.default(0), bytesEsperados: z.number().int().positive().optional() });
 const opcionesAudioEn = opcionesAudio.required({ bytesEsperados: true });
@@ -282,6 +287,25 @@ export function crearClienteApi(opciones: OpcionesClienteApi) {
       const { desde, bytesEsperados } = entrada(opcionesAudioEn, opcionesDescarga);
       const headers = desde === 0 ? undefined : { Range: `bytes=${desde.toString()}-` };
       return enviar(`/bloques/${id(bloqueId)}/audio`, { headers }, async (respuesta): Promise<TramoAudio> => {
+        const tramo = metadatosTramo(respuesta, desde, bytesEsperados);
+        await consumirTramo(respuesta, tramo, escribir);
+        return { desde: tramo.desde, bytesTotales: tramo.bytesTotales };
+      }, { archivo: true });
+    },
+    listarCanciones: async () => (await enviar("/musica", {}, json(listaCanciones))).canciones,
+    async subirCancion(nombre: string, datos: ArrayBuffer) {
+      const audio = nuevaCancion.safeParse({ nombre, datos });
+      if (!audio.success) throw new ErrorApi("AUDIO_INVALIDO", "Selecciona un audio válido de hasta 50 MB.");
+      return enviar("/musica", {
+        method: "POST", body: audio.data.datos,
+        headers: { "Content-Type": "application/octet-stream", "X-Nombre-Archivo": encodeURIComponent(audio.data.nombre) },
+      }, json(cancion, 201), { archivo: true });
+    },
+    borrarCancion: async (cancionId: string) => enviar(`/musica/${id(cancionId)}`, { method: "DELETE" }, vacio),
+    async descargarCancionEn(cancionId: string, escribir: EscribirBloqueAudio, opcionesDescarga: OpcionesDescargaAudio & { bytesEsperados: number }) {
+      const { desde, bytesEsperados } = entrada(opcionesAudioEn, opcionesDescarga);
+      const headers = desde === 0 ? undefined : { Range: `bytes=${desde.toString()}-` };
+      return enviar(`/musica/${id(cancionId)}/audio`, { headers }, async (respuesta): Promise<TramoAudio> => {
         const tramo = metadatosTramo(respuesta, desde, bytesEsperados);
         await consumirTramo(respuesta, tramo, escribir);
         return { desde: tramo.desde, bytesTotales: tramo.bytesTotales };
