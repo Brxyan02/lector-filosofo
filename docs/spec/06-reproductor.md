@@ -31,3 +31,21 @@ Reproducir el audio de un libro, parte tras parte, con una barra tipo YouTube qu
 8. Dada una llamada entrante, entonces se pausa y no se reanuda sola.
 9. Dado el cambio de velocidad a 1,5×, entonces la duración baja y el tono no cambia.
 10. Dado un texto con etiquetas HTML en un párrafo, entonces se ve como texto.
+
+## Música de fondo
+
+1. El usuario puede elegir una canción de fondo para cada libro, desde un icono de música en el reproductor. La ventana ofrece "Sin música", la lista de canciones del servidor y "Subir canción". La elección se guarda en el celular, por libro.
+2. La canción suena en bucle en un segundo reproductor del celular, a la vez que la narración. Empieza y se detiene con ella, con un fundido corto al reanudar y al pausar.
+3. Dos volúmenes globales en Ajustes, de 0 a 100 %: volumen de lectura (por defecto 60 %) y volumen de fondo (por defecto 20 %). Ambos son relativos al volumen del sistema: al bajar el volumen del teléfono bajan los dos.
+4. El servidor prepara cada canción al subirla, para que el bucle no se note: recorta el silencio de los extremos, iguala el volumen, mezcla el final con el inicio y la guarda como AAC. Solo acepta audio (WAV, MP3, M4A u OGG verificados por su contenido) de hasta 50 MB y 15 minutos.
+5. Las canciones viven en la carpeta de datos del servidor, fuera del repositorio. Nunca se publican.
+6. API: `POST /musica` (cuerpo en bruto del audio, cabecera `X-Nombre-Archivo`) responde 201 con la canción; `GET /musica` lista; `GET /musica/:id/audio` descarga con rangos (`audio/mp4`); `DELETE /musica/:id` borra.
+7. El celular descarga la canción elegida y la reproduce sin conexión.
+
+### Criterios de aceptación de la música
+1. Dada una canción elegida, cuando suena la narración, entonces la música suena en bucle a su volumen.
+2. Dada la narración pausada, entonces la música se detiene con fundido.
+3. Dados lectura 60 % y fondo 20 %, cuando se baja el volumen del sistema, entonces ambos bajan en proporción.
+4. Dado un archivo que no es audio o mayor de 50 MB, entonces el servidor lo rechaza con un mensaje claro.
+5. Dada una canción preparada, entonces el empalme del final con el inicio no tiene silencio ni salto.
+6. Dado "Sin música", entonces el libro se escucha solo con la voz.

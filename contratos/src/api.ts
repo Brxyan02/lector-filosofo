@@ -165,3 +165,14 @@ export const solicitudEscucha = z.object({
   vozId: z.string().optional(),
 });
 export type SolicitudEscucha = z.infer<typeof solicitudEscucha>;
+
+export const cancion = z.object({
+  id: z.string(),
+  nombre: z.string().min(1).max(80),
+  duracion: z.number().positive(),
+  bytes: z.number().int().positive(),
+});
+export type Cancion = z.infer<typeof cancion>;
+
+export const listaCanciones = z.object({ canciones: z.array(cancion) });
+export type ListaCanciones = z.infer<typeof listaCanciones>;
