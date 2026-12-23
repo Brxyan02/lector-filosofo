@@ -1,16 +1,17 @@
-import { useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { Stack, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, View } from "react-native";
 import { archivosBloques } from "@/datos/archivos-bloques";
 import { crearFuenteDeBloques } from "@/datos/fuente-de-bloques";
 import { crearMotorExpoAudio } from "@/datos/motor-expo-audio";
 import { leerLibroParaReproducir } from "@/datos/reproduccion-local";
-import { crearGestorDescargasBloques } from "@/dominio/descargas-bloques";
+import { crearGestorDescargasBloques, type GestorDescargasBloques } from "@/dominio/descargas-bloques";
 import { crearReproductor, type Reproductor, type Velocidad } from "@/dominio/reproductor";
 import { identificador } from "@/dominio/validacion";
 import { usarAplicacion } from "@/estado/aplicacion";
 import { usarPortada } from "@/estado/portadas";
 import { usarCargaEnFoco } from "@/estado/carga-en-foco";
-import { EstadoCargando, EstadoError, EstadoVacio, Pantalla } from "@/ui";
+import { BotonIcono, EstadoCargando, EstadoError, EstadoVacio, Pantalla, medidas, usarTema } from "@/ui";
 import { ReproductorEnPantalla } from "@/ui/reproductor";
 
 type AplicacionLista = Extract<ReturnType<typeof usarAplicacion>, { estado: "lista" }>;
@@ -22,6 +23,46 @@ interface CargaDelLibro {
   velocidad: Velocidad;
 }
 
+type EstadoDescarga = "pendiente" | "descargando" | "completa" | "vacia";
+
+function BotonDescargaLibro({ libroId, gestor, bloques }: {
+  libroId: string; gestor: GestorDescargasBloques; bloques: AplicacionLista["bloques"];
+}) {
+  const { colores } = usarTema();
+  const [estado, cambiarEstado] = useState<EstadoDescarga>("vacia");
+  const revisar = useCallback(async () => {
+    const plan = await bloques.obtenerPlan(libroId);
+    const listos = (plan?.secciones ?? []).flatMap((seccion) => seccion.bloques).filter(({ estado: fase }) => fase === "listo");
+    if (gestor.descargandoTodo()) { cambiarEstado("descargando"); return; }
+    if (listos.length === 0) { cambiarEstado("vacia"); return; }
+    const guardados = new Set((await bloques.listarBloques(libroId)).filter(({ estado: fase }) => fase === "guardada").map(({ bloqueId }) => bloqueId));
+    cambiarEstado(listos.every(({ id }) => guardados.has(id)) ? "completa" : "pendiente");
+  }, [libroId, gestor, bloques]);
+  useEffect(() => {
+    void revisar();
+    const retirar = gestor.suscribir(() => { void revisar(); });
+    const intervalo = setInterval(() => { void revisar(); }, 5_000);
+    return () => { retirar(); clearInterval(intervalo); };
+  }, [gestor, revisar]);
+  const descargar = () => {
+    void bloques.obtenerPlan(libroId).then((plan) => {
+      const todos = (plan?.secciones ?? []).flatMap((seccion) => seccion.bloques);
+      cambiarEstado("descargando");
+      return gestor.descargarTodo(libroId, todos);
+    }).catch(() => undefined).finally(() => { void revisar(); });
+  };
+  if (estado === "descargando") {
+    return (
+      <View accessible accessibilityLabel="Descargando audio" style={{ width: medidas.zonaTactil, height: medidas.zonaTactil, alignItems: "center", justifyContent: "center" }}>
+        <ActivityIndicator color={colores.primario} />
+      </View>
+    );
+  }
+  if (estado === "completa") return <BotonIcono icono="download-done" etiqueta="Audio descargado en el teléfono" deshabilitado alPulsar={() => undefined} />;
+  return <BotonIcono icono="file-download" etiqueta="Descargar el audio generado para escuchar sin conexión"
+    deshabilitado={estado === "vacia"} alPulsar={descargar} />;
+}
+
 function SesionDeEscucha({ lectura, velocidad, aplicacion }: {
   lectura: LecturaConPlan;
   velocidad: Velocidad;
@@ -30,8 +71,8 @@ function SesionDeEscucha({ lectura, velocidad, aplicacion }: {
   const { biblioteca, bloques, api, preferenciasReproduccion, inicio, perfil } = aplicacion;
   const portadaUri = usarPortada(lectura.libro.id);
   const [reproductor, cambiarReproductor] = useState<Reproductor | null>(null);
+  const gestor = useMemo(() => crearGestorDescargasBloques({ api, archivos: archivosBloques, repositorio: bloques }), [api, bloques]);
   useEffect(() => {
-    const gestor = crearGestorDescargasBloques({ api, archivos: archivosBloques, repositorio: bloques });
     let sesionActual: Reproductor | null = null;
     const sesion = crearReproductor({
       registro: {
@@ -72,9 +113,14 @@ function SesionDeEscucha({ lectura, velocidad, aplicacion }: {
     cambiarReproductor(sesion);
     void gestor.reconciliar(lectura.libro.id).then(() => sesion.abrir());
     return () => { sesion.cerrar(); };
-  }, [lectura, velocidad, api, biblioteca, bloques, preferenciasReproduccion, inicio, perfil]);
+  }, [lectura, velocidad, api, biblioteca, bloques, preferenciasReproduccion, inicio, perfil, gestor]);
   if (reproductor === null) return <Pantalla><EstadoCargando mensaje="Preparando el reproductor…" /></Pantalla>;
-  return <ReproductorEnPantalla titulo={lectura.libro.titulo} portadaUri={portadaUri} reproductor={reproductor} />;
+  return (
+    <>
+      <Stack.Screen options={{ headerRight: () => <BotonDescargaLibro libroId={lectura.libro.id} gestor={gestor} bloques={bloques} /> }} />
+      <ReproductorEnPantalla titulo={lectura.libro.titulo} portadaUri={portadaUri} reproductor={reproductor} />
+    </>
+  );
 }
 
 function LibroEnReproduccion({ libroId, aplicacion }: { libroId: string; aplicacion: AplicacionLista }) {

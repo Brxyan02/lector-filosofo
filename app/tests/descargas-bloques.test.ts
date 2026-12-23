@@ -125,4 +125,15 @@ describe("descargas por bloque", () => {
     expect(bloquesDeVentana(plan, null, 1).map(({ id }) => id)).toEqual(["b1"]);
     expect(bloquesDeVentana(plan, "b4", 5).map(({ id }) => id)).toEqual(["b4"]);
   });
+
+  it("descarga todos los bloques listos del libro sin ser reemplazado por la ventana de escucha", async () => {
+    const { gestor, repositorio } = preparar(origen({ b1: [1], b2: [2, 3], b3: [4] }));
+    const todos = [listo("b1", 1), listo("b2", 2), listo("b3", 1), crearBloque("b4", "c1", 4)];
+    const total = gestor.descargarTodo("l1", todos);
+    await gestor.sincronizar("l1", [todos[0]]);
+    await total;
+    expect((await repositorio.listarBloques("l1")).filter(({ estado }) => estado === "guardada").map(({ bloqueId }) => bloqueId))
+      .toEqual(["b1", "b2", "b3"]);
+    expect(gestor.descargandoTodo()).toBe(false);
+  });
 });
