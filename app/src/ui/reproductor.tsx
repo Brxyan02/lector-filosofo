@@ -44,6 +44,10 @@ function Cabecera({ titulo, portadaUri, parte }: { titulo: string; portadaUri: s
   );
 }
 
+const TAMANO_VENTANA = 100;
+const AMPLIACION = 60;
+const PARRAFOS_PREVIOS = 20;
+
 const ListaDeParrafos = memo(function ListaDeParrafos({ parrafos, activo, alSaltar, cabecera }: {
   parrafos: readonly string[];
   cabecera: ReactNode;
@@ -54,37 +58,65 @@ const ListaDeParrafos = memo(function ListaDeParrafos({ parrafos, activo, alSalt
   const lista = useRef<FlatList<string>>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reintentos = useRef(0);
+  const pendiente = useRef(true);
+  const inicioInicial = Math.max(0, (activo ?? 0) - PARRAFOS_PREVIOS);
+  const [base, cambiarBase] = useState(inicioInicial);
+  const [fin, cambiarFin] = useState(inicioInicial + TAMANO_VENTANA);
+  useEffect(() => {
+    if (activo === null || activo >= parrafos.length) return;
+    if (activo < base || activo >= fin) {
+      const nuevaBase = Math.max(0, activo - PARRAFOS_PREVIOS);
+      cambiarBase(nuevaBase);
+      cambiarFin(nuevaBase + TAMANO_VENTANA);
+    }
+  }, [activo, base, fin, parrafos.length]);
   useEffect(() => {
     reintentos.current = 0;
-    if (activo !== null && activo < parrafos.length) {
+    pendiente.current = true;
+    if (activo !== null && activo >= base && activo < Math.min(fin, parrafos.length)) {
       temporizador.current = setTimeout(() => {
-        lista.current?.scrollToIndex({ index: activo, viewPosition: 0.22 });
-      }, 0);
+        lista.current?.scrollToIndex({ index: activo - base, viewPosition: 0.22 });
+      }, 250);
     }
     return () => { clearTimeout(temporizador.current); };
-  }, [activo, parrafos.length]);
+  }, [activo, base, fin, parrafos.length]);
+  const visibles = parrafos.slice(base, fin);
   return (
     <FlatList
       ref={lista}
-      data={parrafos}
+      data={visibles}
       extraData={activo}
-      keyExtractor={(_texto, indice) => indice.toString()}
+      keyExtractor={(_texto, indice) => (indice + base).toString()}
       style={{ flex: 1 }}
       contentContainerStyle={{ paddingHorizontal: medidas.margen, paddingTop: medidas.espacio, paddingBottom: 12, gap: separacion }}
-      initialNumToRender={12}
-      windowSize={9}
+      initialNumToRender={TAMANO_VENTANA}
+      windowSize={11}
+      maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+      onContentSizeChange={() => {
+        if (!pendiente.current || activo === null || activo < base || activo >= fin) return;
+        pendiente.current = false;
+        clearTimeout(temporizador.current);
+        temporizador.current = setTimeout(() => {
+          lista.current?.scrollToIndex({ index: activo - base, viewPosition: 0.22 });
+        }, 60);
+      }}
+      onEndReached={() => { if (fin < parrafos.length) cambiarFin(Math.min(parrafos.length, fin + AMPLIACION)); }}
+      onEndReachedThreshold={1}
+      onStartReached={() => { if (base > 0) cambiarBase(Math.max(0, base - AMPLIACION)); }}
+      onStartReachedThreshold={1}
       onScrollToIndexFailed={({ averageItemLength, index }) => {
-        if (reintentos.current >= 4) return;
+        if (reintentos.current >= 10) return;
         reintentos.current++;
         lista.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });
         clearTimeout(temporizador.current);
         temporizador.current = setTimeout(() => {
           lista.current?.scrollToIndex({ index, viewPosition: 0.22 });
-        }, 100);
+        }, 120);
       }}
       ListHeaderComponent={<>{cabecera}</>}
       ListEmptyComponent={<Tarjeta><Texto variante="secundario">El texto de esta parte no está disponible en el teléfono.</Texto></Tarjeta>}
-      renderItem={({ item, index }) => {
+      renderItem={({ item, index: relativo }) => {
+        const index = relativo + base;
         const seleccionado = index === activo;
         return (
           <Pressable
