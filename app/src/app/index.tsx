@@ -1,17 +1,24 @@
 import { Stack, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Alert, FlatList, View } from "react-native";
+import { FlatList, View } from "react-native";
 import type { ClienteApi } from "@/api";
 import { accionAlTocar, construirFilasInicio, type FilaInicio, type LibroInicio, type RepositorioInicio } from "@/dominio/inicio";
 import { mensajeError } from "@/dominio/importacion";
 import type { RutaMenu } from "@/dominio/menu";
 import type { Perfil, RepositorioPerfil } from "@/dominio/perfil";
 import { usarAplicacion } from "@/estado/aplicacion";
+import { descargarAudioDelLibro } from "@/estado/gestor-descargas";
 import { crearOperacionesLibro } from "@/estado/operaciones-libro";
-import { Boton, EstadoCargando, EstadoError, EstadoVacio, medidas, Pantalla, Tarjeta, Texto, TituloSeccion } from "@/ui";
+import { Boton, Dialogo, EstadoCargando, EstadoError, EstadoVacio, HojaInferior, medidas, Pantalla, Tarjeta, Texto, TituloSeccion, type AccionHoja } from "@/ui";
 import { LibroCuadricula, LibroEscuchando } from "@/ui/libros";
 import { usarEstiloLista } from "@/ui/lista";
 import { BotonAnadir, BotonMenu, MenuLateral } from "@/ui/menu-lateral";
+
+type Capa =
+  | { tipo: "opciones"; item: LibroInicio }
+  | { tipo: "borrar"; item: LibroInicio }
+  | { tipo: "salir" }
+  | { tipo: "aviso"; titulo: string; mensaje: string };
 
 type AplicacionLista = Extract<ReturnType<typeof usarAplicacion>, { estado: "lista" }>;
 
@@ -34,6 +41,8 @@ function Biblioteca({ inicio, perfil, biblioteca, bloques, api, desvincular }: P
   const [actualizando, cambiarActualizando] = useState(false);
   const [borrando, cambiarBorrando] = useState(false);
   const [menuAbierto, cambiarMenuAbierto] = useState(false);
+  const [capa, cambiarCapa] = useState<Capa | null>(null);
+  const cerrarCapa = () => { cambiarCapa(null); };
   const foco = useRef<AbortController | null>(null);
   const trabajo = useRef<AbortSignal | null>(null);
   const borrado = useRef(false);
@@ -79,39 +88,50 @@ function Biblioteca({ inicio, perfil, biblioteca, bloques, api, desvincular }: P
   const abrir = (item: LibroInicio) => {
     const accion = accionAlTocar(item.libro);
     if (accion.tipo === "aviso") {
-      Alert.alert(item.libro.titulo, accion.mensaje);
+      cambiarCapa({ tipo: "aviso", titulo: item.libro.titulo, mensaje: accion.mensaje });
       return;
     }
     router.push({ pathname: "/reproductor/[libroId]", params: { libroId: item.libro.id } });
   };
 
-  const confirmarBorrado = (item: LibroInicio) => {
+  const borrarLibro = (item: LibroInicio) => {
+    cerrarCapa();
     if (operaciones === null || trabajo.current !== null || borrado.current) return;
-    Alert.alert("¿Borrar el libro?", `Se borrará «${item.libro.titulo}» del teléfono y del servidor, incluidas sus descargas. Perderás el avance.`,
-      [{ text: "Cancelar", style: "cancel" }, { text: "Borrar libro", style: "destructive", onPress: () => {
-        if (borrado.current) return;
-        borrado.current = true;
-        cambiarBorrando(true);
-        cambiarError(null);
-        void operaciones.borrar(item.libro.id)
-          .then(async () => { cambiarItems(await inicio.listarInicio()); })
-          .catch((fallo: unknown) => { cambiarError(mensajeError(fallo, "No se pudo borrar el libro. Comprueba el servidor e inténtalo de nuevo.")); })
-          .finally(() => { borrado.current = false; cambiarBorrando(false); });
-      } }]);
+    borrado.current = true;
+    cambiarBorrando(true);
+    cambiarError(null);
+    void operaciones.borrar(item.libro.id)
+      .then(async () => { cambiarItems(await inicio.listarInicio()); })
+      .catch((fallo: unknown) => { cambiarError(mensajeError(fallo, "No se pudo borrar el libro. Comprueba el servidor e inténtalo de nuevo.")); })
+      .finally(() => { borrado.current = false; cambiarBorrando(false); });
   };
 
-  const mostrarOpciones = (item: LibroInicio) => {
-    const botones = [
-      { text: item.favorito ? "Quitar de favoritos" : "Marcar como favorito", onPress: () => {
+  const descargarAudio = (item: LibroInicio) => {
+    if (api === null) return;
+    cerrarCapa();
+    void descargarAudioDelLibro(api, bloques, item.libro.id)
+      .then(({ listos }) => {
+        cambiarCapa({ tipo: "aviso", titulo: item.libro.titulo, mensaje: listos === 0
+          ? "Todavía no hay audio generado. Abre el libro y deja que el PC prepare los primeros bloques."
+          : "Descargando el audio generado. Podrás escucharlo sin conexión cuando termine." });
+      })
+      .catch((fallo: unknown) => { cambiarError(mensajeError(fallo, "No se pudo descargar el audio. Comprueba el servidor e inténtalo de nuevo.")); });
+  };
+
+  const accionesDe = (item: LibroInicio): AccionHoja[] => [
+    { clave: "descargar", etiqueta: "Descargar audio", icono: "file-download", deshabilitada: api === null, alPulsar: () => { descargarAudio(item); } },
+    { clave: "favorito", etiqueta: item.favorito ? "Quitar de favoritos" : "Marcar como favorito", icono: item.favorito ? "favorite" : "favorite-border",
+      alPulsar: () => {
+        cerrarCapa();
         void inicio.marcarFavorito(item.libro.id, !item.favorito)
           .then(async () => { cambiarItems(await inicio.listarInicio()); })
           .catch(() => { cambiarError("No se pudo guardar el favorito. Inténtalo de nuevo."); });
       } },
-      ...(operaciones === null ? [] : [{ text: "Borrar libro", style: "destructive" as const, onPress: () => { confirmarBorrado(item); } }]),
-      { text: "Cancelar", style: "cancel" as const },
-    ];
-    Alert.alert(item.libro.titulo, undefined, botones);
-  };
+    ...(operaciones === null ? [] : [{ clave: "borrar", etiqueta: "Borrar libro", icono: "delete" as const, peligrosa: true,
+      alPulsar: () => { cambiarCapa({ tipo: "borrar", item }); } }]),
+  ];
+
+  const mostrarOpciones = (item: LibroInicio) => { cambiarCapa({ tipo: "opciones", item }); };
 
   const elegirRuta = (ruta: RutaMenu) => {
     cambiarMenuAbierto(false);
@@ -120,10 +140,12 @@ function Biblioteca({ inicio, perfil, biblioteca, bloques, api, desvincular }: P
 
   const salir = () => {
     cambiarMenuAbierto(false);
-    Alert.alert("¿Salir?", "Se desvinculará este teléfono del servidor. Tus libros descargados se conservan y podrás vincularlo de nuevo con un código.",
-      [{ text: "Cancelar", style: "cancel" }, { text: "Salir", style: "destructive", onPress: () => {
-        void desvincular().then(() => { router.replace("/ajustes"); }).catch(() => { cambiarError("No se pudo salir. Inténtalo de nuevo."); });
-      } }]);
+    cambiarCapa({ tipo: "salir" });
+  };
+
+  const confirmarSalida = () => {
+    cerrarCapa();
+    void desvincular().then(() => { router.replace("/ajustes"); }).catch(() => { cambiarError("No se pudo salir. Inténtalo de nuevo."); });
   };
 
   const renderizar = ({ item: fila }: { item: FilaInicio }) => {
@@ -168,6 +190,14 @@ function Biblioteca({ inicio, perfil, biblioteca, bloques, api, desvincular }: P
             </View>
           )}
       />
+      <HojaInferior visible={capa?.tipo === "opciones"} titulo={capa?.tipo === "opciones" ? capa.item.libro.titulo : ""}
+        acciones={capa?.tipo === "opciones" ? accionesDe(capa.item) : []} alCerrar={cerrarCapa} />
+      <Dialogo visible={capa?.tipo === "borrar"} titulo="¿Borrar el libro?" peligroso etiquetaConfirmar="Borrar libro" alCerrar={cerrarCapa}
+        mensaje={capa?.tipo === "borrar" ? `Se borrará «${capa.item.libro.titulo}» del teléfono y del servidor, incluidas sus descargas. Perderás el avance.` : ""}
+        alConfirmar={() => { if (capa?.tipo === "borrar") borrarLibro(capa.item); }} />
+      <Dialogo visible={capa?.tipo === "salir"} titulo="¿Salir?" peligroso etiquetaConfirmar="Salir" alCerrar={cerrarCapa} alConfirmar={confirmarSalida}
+        mensaje="Se desvinculará este teléfono del servidor. Tus libros descargados se conservan y podrás vincularlo de nuevo con un código." />
+      <Dialogo visible={capa?.tipo === "aviso"} titulo={capa?.tipo === "aviso" ? capa.titulo : ""} mensaje={capa?.tipo === "aviso" ? capa.mensaje : ""} alCerrar={cerrarCapa} />
       <MenuLateral abierto={menuAbierto} perfil={datosPerfil} alCerrar={() => { cambiarMenuAbierto(false); }} alElegir={elegirRuta}
         alAbrirPerfil={() => { cambiarMenuAbierto(false); router.push("/perfil"); }} alSalir={salir} />
     </>
