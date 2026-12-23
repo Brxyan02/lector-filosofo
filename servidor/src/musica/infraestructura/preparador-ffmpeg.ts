@@ -59,7 +59,7 @@ async function sondear(archivo: string) {
   }
 }
 
-function filtroDeEmpalme(muestras: number, empalme: number): string {
+export function filtroDeEmpalme(muestras: number, empalme: number): string {
   const final = String(muestras);
   const corte = String(empalme);
   const inicioCola = String(muestras - empalme);

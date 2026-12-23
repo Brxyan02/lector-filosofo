@@ -67,3 +67,21 @@ export async function decodificar(audio: Buffer): Promise<Float32Array> {
     await rm(carpeta, { recursive: true, force: true });
   }
 }
+
+export async function empalmarEnPcm(fuente: string, filtro: (muestras: number, empalme: number) => string, muestras: number, empalme: number): Promise<Float32Array> {
+  const carpeta = await mkdtemp(join(tmpdir(), "lector-empalme-"));
+  try {
+    const salida = join(carpeta, "salida.raw");
+    await ejecutar("ffmpeg", [
+      "-nostdin", "-v", "error", "-y",
+      "-f", "lavfi", "-i", fuente,
+      "-filter_complex", filtro(muestras, empalme),
+      "-map", "[salida]",
+      "-f", "f32le", salida,
+    ]);
+    const bytes = await readFile(salida);
+    return new Float32Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 4));
+  } finally {
+    await rm(carpeta, { recursive: true, force: true });
+  }
+}

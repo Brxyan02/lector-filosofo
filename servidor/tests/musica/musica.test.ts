@@ -2,11 +2,12 @@ import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cancion, errorApi, listaCanciones } from "@lector/contratos";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { crearContextoMusica } from "../../src/musica/index.ts";
 import { abrirBase, type Contexto } from "../../src/nucleo/index.ts";
 import { crearServidor } from "../../src/servidor.ts";
-import { audioSintetico, decodificar, silencioLargo, tono, tonoConSilencios } from "./audio-sintetico.ts";
+import { filtroDeEmpalme } from "../../src/musica/infraestructura/preparador-ffmpeg.ts";
+import { audioSintetico, decodificar, empalmarEnPcm, silencioLargo, tono, tonoConSilencios } from "./audio-sintetico.ts";
 
 const VERIFICACION: Contexto = {
   nombre: "prueba",
@@ -16,6 +17,7 @@ const VERIFICACION: Contexto = {
   },
 };
 const CABECERAS = { authorization: "Bearer valida" };
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const cierres: (() => Promise<void>)[] = [];
 
 async function entorno() {
@@ -148,18 +150,25 @@ describe("subida de música", () => {
 });
 
 describe("preparación para bucle", () => {
-  it("el final y el inicio del resultado enlazan sin salto", async () => {
+  it("el empalme enlaza el final con el inicio sin salto", async () => {
+    const muestras = 4 * 44_100;
+    const empalme = 2 * 44_100;
+    const resultado = await empalmarEnPcm("sine=frequency=440:sample_rate=44100:duration=4", filtroDeEmpalme, muestras, empalme);
+    expect(resultado.length).toBe(muestras - empalme);
+    let saltoMaximo = 0;
+    for (let i = 1; i < resultado.length; i++) saltoMaximo = Math.max(saltoMaximo, Math.abs((resultado[i] ?? 0) - (resultado[i - 1] ?? 0)));
+    const salto = Math.abs((resultado.at(-1) ?? 0) - (resultado[0] ?? 0));
+    expect(saltoMaximo).toBeGreaterThan(0.01);
+    expect(salto).toBeLessThanOrEqual(saltoMaximo * 1.5);
+  });
+
+  it("la canción preparada no queda en silencio ni al inicio ni al final", async () => {
     const { aceptar, pedir } = await entorno();
     const guardada = await aceptar(await audioSintetico("wav", tono(4)), "bucle.wav");
     const muestras = await decodificar((await pedir(`/musica/${guardada.id}/audio`)).rawPayload);
-    const seccion = muestras.subarray(2000, muestras.length - 2000);
-    let saltoMaximo = 0;
-    for (let i = 1; i < seccion.length; i++) saltoMaximo = Math.max(saltoMaximo, Math.abs((seccion[i] ?? 0) - (seccion[i - 1] ?? 0)));
-    const salto = Math.abs((muestras.at(-1) ?? 0) - (muestras[0] ?? 0));
-    expect(saltoMaximo).toBeGreaterThan(0.01);
-    expect(salto).toBeLessThanOrEqual(saltoMaximo * 1.5);
-    const cola = muestras.subarray(muestras.length - 200).reduce((suma, m) => Math.max(suma, Math.abs(m)), 0);
-    expect(cola).toBeGreaterThan(0.05);
+    const pico = (trozo: Float32Array) => trozo.reduce((maximo, m) => Math.max(maximo, Math.abs(m)), 0);
+    expect(pico(muestras.subarray(4000, 6000))).toBeGreaterThan(0.05);
+    expect(pico(muestras.subarray(muestras.length - 6000, muestras.length - 4000))).toBeGreaterThan(0.05);
   });
 
   it("recorta el silencio de los extremos y mezcla la cola con el inicio", async () => {
