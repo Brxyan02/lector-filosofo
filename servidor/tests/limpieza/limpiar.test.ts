@@ -351,4 +351,15 @@ describe("limpieza", () => {
     }
     expect(parrafos.join(" ")).toBe(Array.from({ length: 140 }, () => frase).join(" "));
   });
+
+  it("quita marcas de nota al pie y espacios antes de la puntuación", () => {
+    const lineas = [
+      linea("El viaje comenzó en marzo [16] [17] y terminó tarde.", 100),
+      linea("Leí a Huxley . Después descansé , sin prisa[5].", 114),
+    ];
+    const resultado = texto(lineas);
+    expect(resultado).toContain("El viaje comenzó en marzo y terminó tarde.");
+    expect(resultado).toContain("Leí a Huxley. Después descansé, sin prisa.");
+    expect(resultado).not.toMatch(/\[\d+\]/u);
+  });
 });

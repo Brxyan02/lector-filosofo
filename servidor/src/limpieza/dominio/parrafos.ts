@@ -55,6 +55,14 @@ function partirParrafoLargo(parrafo: string): string[] {
   return grupos;
 }
 
+function limpiarMarcas(parrafo: string): string {
+  return parrafo
+    .replace(/\s*\[\d{1,3}\]/gu, "")
+    .replace(/(?<=\p{L})\s+([.,;:!?»])(?!\.)/gu, "$1")
+    .replace(/\s{2,}/gu, " ")
+    .trim();
+}
+
 export function formarParrafos(lineas: readonly LineaPreparada[], interlineado: number, ancho = 0): string[] {
   const parrafos: string[] = [];
   let fragmentos: string[] = [];
@@ -75,5 +83,5 @@ export function formarParrafos(lineas: readonly LineaPreparada[], interlineado: 
     anterior = linea;
   }
   if (fragmentos.length > 0) parrafos.push(fragmentos.join(""));
-  return parrafos.flatMap(partirParrafoLargo);
+  return parrafos.map(limpiarMarcas).filter((parrafo) => parrafo !== "").flatMap(partirParrafoLargo);
 }
