@@ -92,6 +92,22 @@ const migraciones = [
     `,
   },
   ...migracionesDeSonido,
+  {
+    numero: 500,
+    sql: `
+      CREATE TABLE avances_nueva (
+        libroId TEXT PRIMARY KEY NOT NULL REFERENCES libros(id) ON DELETE CASCADE,
+        capituloId TEXT NOT NULL,
+        parrafo INTEGER NOT NULL,
+        segundo REAL NOT NULL,
+        fecha TEXT NOT NULL
+      );
+      INSERT INTO avances_nueva (libroId, capituloId, parrafo, segundo, fecha)
+        SELECT libroId, capituloId, parrafo, segundo, fecha FROM avances;
+      DROP TABLE avances;
+      ALTER TABLE avances_nueva RENAME TO avances;
+    `,
+  },
 ];
 
 const filasMigraciones = z.array(z.object({ numero: z.number().int().positive() }));
