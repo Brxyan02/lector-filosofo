@@ -197,8 +197,6 @@ function Controles({ estado, reproductor, elegirOpcion }: {
         <Chip icono="bedtime" etiqueta={apagado === null ? undefined : `${apagado.toString()} min`}
           accesibilidad={apagado === null ? "Temporizador de apagado, desactivado" : `Temporizador de apagado: ${apagado.toString()} minutos`}
           alPulsar={() => { elegirOpcion("apagado"); }} />
-        <Chip icono="keyboard-arrow-up" accesibilidad="Párrafo anterior" alPulsar={() => { void reproductor.saltarParrafo(-1); }} />
-        <Chip icono="keyboard-arrow-down" accesibilidad="Párrafo siguiente" alPulsar={() => { void reproductor.saltarParrafo(1); }} />
         <Chip icono="format-list-bulleted" accesibilidad={`Elegir parte. Parte actual: ${estado.parte?.titulo ?? "ninguna"}`}
           deshabilitado={estado.linea.partes.length === 0} alPulsar={() => { elegirOpcion("partes"); }} />
       </View>
