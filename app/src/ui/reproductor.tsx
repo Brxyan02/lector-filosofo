@@ -47,6 +47,7 @@ function Cabecera({ titulo, portadaUri, parte }: { titulo: string; portadaUri: s
 const TAMANO_VENTANA = 100;
 const AMPLIACION = 60;
 const PARRAFOS_PREVIOS = 20;
+const ESPERA_RETORNO = 6000;
 
 const ListaDeParrafos = memo(function ListaDeParrafos({ parrafos, activo, alSaltar, cabecera }: {
   parrafos: readonly string[];
@@ -59,9 +60,12 @@ const ListaDeParrafos = memo(function ListaDeParrafos({ parrafos, activo, alSalt
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reintentos = useRef(0);
   const pendiente = useRef(true);
+  const retorno = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inicioInicial = Math.max(0, (activo ?? 0) - PARRAFOS_PREVIOS);
   const [base, cambiarBase] = useState(inicioInicial);
   const [fin, cambiarFin] = useState(inicioInicial + TAMANO_VENTANA);
+  const posicion = useRef({ activo, base });
+  posicion.current = { activo, base };
   useEffect(() => {
     if (activo === null || activo >= parrafos.length) return;
     if (activo < base || activo >= fin) {
@@ -80,6 +84,14 @@ const ListaDeParrafos = memo(function ListaDeParrafos({ parrafos, activo, alSalt
     }
     return () => { clearTimeout(temporizador.current); };
   }, [activo, base, fin, parrafos.length]);
+  useEffect(() => () => { clearTimeout(retorno.current); }, []);
+  const programarRetorno = () => {
+    clearTimeout(retorno.current);
+    retorno.current = setTimeout(() => {
+      const { activo: actual, base: inicio } = posicion.current;
+      if (actual !== null && actual >= inicio) lista.current?.scrollToIndex({ index: actual - inicio, viewPosition: 0.22 });
+    }, ESPERA_RETORNO);
+  };
   const visibles = parrafos.slice(base, fin);
   return (
     <FlatList
@@ -92,6 +104,9 @@ const ListaDeParrafos = memo(function ListaDeParrafos({ parrafos, activo, alSalt
       initialNumToRender={TAMANO_VENTANA}
       windowSize={11}
       maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+      onScrollBeginDrag={() => { clearTimeout(retorno.current); }}
+      onScrollEndDrag={programarRetorno}
+      onMomentumScrollEnd={programarRetorno}
       onContentSizeChange={() => {
         if (!pendiente.current || activo === null || activo < base || activo >= fin) return;
         pendiente.current = false;
