@@ -4,9 +4,7 @@ Aplicación Android que lee PDFs en voz alta con una voz de narrador expresiva y
 
 ## Demostración
 
-[![Vista previa de la demostración](docs/capturas/demo.gif)](https://github.com/Brxyan02/lector-filosofo/releases/download/v0.1.0/demo.mp4)
-
-Toca la vista previa para abrir el **vídeo completo con sonido** (1 min 35 s).
+https://github.com/user-attachments/assets/5e5f234d-6cd4-4ccb-8e02-c95d6f128dc0
 
 ## Descargar y probar
 
