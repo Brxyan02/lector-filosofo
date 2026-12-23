@@ -10,6 +10,7 @@ import { enteroNoNegativo, identificador } from "../dominio/validacion";
 import { crearRepositorioBloquesSqlite } from "./bloques-sqlite";
 import { crearRepositorioInicioSqlite } from "./inicio-sqlite";
 import { migrar } from "./migraciones";
+import { crearRepositorioMusicaSqlite } from "./musica-sqlite";
 import { crearRepositorioSonidoSqlite } from "./sonido-sqlite";
 
 const filaCapitulo = capitulo.extend({
@@ -159,7 +160,7 @@ export async function abrirDatos() {
   const base = await openDatabaseAsync("lector.sqlite");
   try {
     await migrar(base);
-    return { ...crearRepositorioSqlite(base), ...crearRepositorioInicioSqlite(base), ...crearRepositorioSonidoSqlite(base) };
+    return { ...crearRepositorioSqlite(base), ...crearRepositorioInicioSqlite(base), ...crearRepositorioSonidoSqlite(base), ...crearRepositorioMusicaSqlite(base) };
   } catch (error) {
     await base.closeAsync();
     throw error;

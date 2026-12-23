@@ -12,7 +12,10 @@ export const migracionesDeSonido = [
     sql: `
       CREATE TABLE musica_libro (
         libroId TEXT PRIMARY KEY NOT NULL REFERENCES libros(id) ON DELETE CASCADE,
-        cancionId TEXT NOT NULL
+        cancionId TEXT NOT NULL,
+        nombre TEXT NOT NULL,
+        duracion REAL NOT NULL,
+        bytes INTEGER NOT NULL
       );
       CREATE INDEX musica_por_cancion ON musica_libro(cancionId);
     `,
