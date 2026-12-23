@@ -7,6 +7,7 @@ import type { RepositorioBiblioteca } from "../dominio/biblioteca";
 import type { RepositorioBloques } from "../dominio/descargas-bloques";
 import { crearConexion, type EstadoConexion, type Preferencias, type VinculacionGuardada } from "../dominio/conexion";
 import type { RepositorioInicio } from "../dominio/inicio";
+import type { RepositorioMusica } from "../dominio/musica";
 import type { RepositorioPerfil } from "../dominio/perfil";
 import type { RepositorioPreferenciasReproduccion } from "../dominio/reproductor";
 import type { RepositorioSonido } from "../dominio/sonido";
@@ -35,6 +36,7 @@ interface Aplicacion {
   inicio: RepositorioInicio;
   perfil: RepositorioPerfil;
   sonido: RepositorioSonido;
+  musica: RepositorioMusica;
   api: ClienteApi | null;
   vinculado: boolean;
   preferencias: Preferencias;
@@ -97,6 +99,7 @@ export function ProveedorAplicacion({ children }: { children: ReactNode }) {
     inicio: carga.servicios.datos,
     perfil: carga.servicios.datos,
     sonido: carga.servicios.datos,
+    musica: carga.servicios.datos,
     preferencias: carga.preferencias,
     preferenciasReproduccion: carga.servicios.datos,
     vinculado: carga.conexion.vinculado,

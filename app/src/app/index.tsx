@@ -8,6 +8,7 @@ import type { RutaMenu } from "@/dominio/menu";
 import type { Perfil, RepositorioPerfil } from "@/dominio/perfil";
 import { usarAplicacion } from "@/estado/aplicacion";
 import { descargarAudioDelLibro } from "@/estado/gestor-descargas";
+import { servicioDeMusica } from "@/estado/musica";
 import { crearOperacionesLibro } from "@/estado/operaciones-libro";
 import { Boton, Dialogo, EstadoCargando, EstadoError, EstadoVacio, HojaInferior, medidas, Pantalla, Tarjeta, Texto, TituloSeccion, type AccionHoja } from "@/ui";
 import { LibroCuadricula, LibroEscuchando } from "@/ui/libros";
@@ -27,14 +28,15 @@ interface PropsBiblioteca {
   perfil: RepositorioPerfil;
   biblioteca: AplicacionLista["biblioteca"];
   bloques: AplicacionLista["bloques"];
+  musica: AplicacionLista["musica"];
   api: ClienteApi | null;
   desvincular: () => Promise<void>;
 }
 
-function Biblioteca({ inicio, perfil, biblioteca, bloques, api, desvincular }: PropsBiblioteca) {
+function Biblioteca({ inicio, perfil, biblioteca, bloques, musica, api, desvincular }: PropsBiblioteca) {
   const router = useRouter();
   const estilo = usarEstiloLista();
-  const operaciones = useMemo(() => api === null ? null : crearOperacionesLibro(api, biblioteca, bloques), [api, biblioteca, bloques]);
+  const operaciones = useMemo(() => api === null ? null : crearOperacionesLibro(api, biblioteca, bloques, servicioDeMusica(api, musica)), [api, biblioteca, bloques, musica]);
   const [items, cambiarItems] = useState<LibroInicio[] | null>(null);
   const [datosPerfil, cambiarPerfil] = useState<Perfil | null>(null);
   const [error, cambiarError] = useState<string | null>(null);
@@ -208,5 +210,5 @@ export default function Inicio() {
   const aplicacion = usarAplicacion();
   if (aplicacion.estado === "cargando") return <Pantalla><EstadoCargando mensaje="Abriendo biblioteca…" /></Pantalla>;
   if (aplicacion.estado === "error") return <Pantalla><EstadoError mensaje="No se pudo abrir la biblioteca." reintentar={aplicacion.reintentar} /></Pantalla>;
-  return <Biblioteca inicio={aplicacion.inicio} perfil={aplicacion.perfil} biblioteca={aplicacion.biblioteca} bloques={aplicacion.bloques} api={aplicacion.api} desvincular={() => aplicacion.desvincular()} />;
+  return <Biblioteca inicio={aplicacion.inicio} perfil={aplicacion.perfil} biblioteca={aplicacion.biblioteca} bloques={aplicacion.bloques} musica={aplicacion.musica} api={aplicacion.api} desvincular={() => aplicacion.desvincular()} />;
 }

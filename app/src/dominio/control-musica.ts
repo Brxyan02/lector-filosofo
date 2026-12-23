@@ -52,7 +52,7 @@ export function crearControlDeMusica(opciones: OpcionesControlDeMusica) {
 
   return {
     leer: () => estado,
-    suscribir(avisar: () => void) {
+    suscribir: (avisar: () => void) => {
       observadores.add(avisar);
       return () => { observadores.delete(avisar); };
     },
