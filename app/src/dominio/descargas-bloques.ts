@@ -72,6 +72,8 @@ export function crearGestorDescargasBloques(opciones: OpcionesGestorBloques) {
   const oyentes = new Set<() => void>();
   const enCurso = new Set<string>();
   let solicitud: SolicitudDeBloques | undefined;
+  let masivo: SolicitudDeBloques | undefined;
+  let masivoActivo = false;
   let bucle: Promise<void> | undefined;
 
   function avisar() {
@@ -131,18 +133,39 @@ export function crearGestorDescargasBloques(opciones: OpcionesGestorBloques) {
   const hayOtraSolicitud = () => solicitud !== undefined;
 
   async function procesar() {
-    while (hayOtraSolicitud()) {
+    while (hayOtraSolicitud() || masivo !== undefined) {
       const actual = solicitud;
-      solicitud = undefined;
-      if (actual === undefined) return;
-      for (const bloque of actual.bloques) {
-        if (hayOtraSolicitud()) break;
-        await descargarUno(actual.libroId, bloque);
+      if (actual !== undefined) {
+        solicitud = undefined;
+        for (const bloque of actual.bloques) {
+          if (hayOtraSolicitud()) break;
+          await descargarUno(actual.libroId, bloque);
+        }
+        continue;
+      }
+      const todos = masivo;
+      masivo = undefined;
+      if (todos === undefined) return;
+      avisar();
+      for (const [indice, bloque] of todos.bloques.entries()) {
+        if (hayOtraSolicitud()) {
+          masivo = { libroId: todos.libroId, bloques: todos.bloques.slice(indice) };
+          break;
+        }
+        await descargarUno(todos.libroId, bloque);
       }
     }
+    masivoActivo = false;
   }
 
   return {
+    descargarTodo(libroId: string, bloques: readonly Bloque[]): Promise<void> {
+      masivo = { libroId: identificador.parse(libroId), bloques: bloques.filter(({ estado }) => estado === "listo") };
+      masivoActivo = true;
+      bucle ??= procesar().finally(() => { bucle = undefined; avisar(); });
+      return bucle;
+    },
+    descargandoTodo: () => masivoActivo,
     sincronizar(libroId: string, bloques: readonly Bloque[]): Promise<void> {
       solicitud = { libroId: identificador.parse(libroId), bloques };
       bucle ??= procesar().finally(() => { bucle = undefined; });

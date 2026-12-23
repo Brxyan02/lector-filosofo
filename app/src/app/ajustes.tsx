@@ -2,12 +2,12 @@ import { useCallback, useRef, useState } from "react";
 import type { AjustesLectura } from "@lector/contratos";
 import { Alert, View } from "react-native";
 import { ErrorApi, type ClienteApi } from "@/api";
-import { adelantoMaximo, adelantoMinimo, cambiarAdelanto, cambiarInterruptor, tiposDeParte } from "@/dominio/ajustes-lectura";
+import { cambiarInterruptor, tiposDeParte } from "@/dominio/ajustes-lectura";
 import type { RepositorioBiblioteca } from "@/dominio/biblioteca";
 import type { PreferenciaTema } from "@/dominio/tema";
 import { usarAplicacion } from "@/estado/aplicacion";
 import { usarCargaEnFoco } from "@/estado/carga-en-foco";
-import { Boton, BotonIcono, CampoTexto, EstadoCargando, EstadoError, EstadoVacio, FilaAjuste, Icono, InterruptorAjuste, Pantalla, Segmentado, Tarjeta, Texto, TituloSeccion, usarTema } from "@/ui";
+import { Boton, CampoTexto, EstadoCargando, EstadoError, EstadoVacio, FilaAjuste, Icono, InterruptorAjuste, Pantalla, Segmentado, Tarjeta, Texto, TituloSeccion, usarTema } from "@/ui";
 
 const temas: readonly { valor: PreferenciaTema; etiqueta: string }[] = [
   { valor: "sistema", etiqueta: "Sistema" }, { valor: "claro", etiqueta: "Claro" }, { valor: "oscuro", etiqueta: "Oscuro" },
@@ -68,17 +68,6 @@ function Lectura({ api }: { api: ClienteApi }) {
               <InterruptorAjuste key={clave} titulo={etiqueta} valor={actuales[clave]} deshabilitado={guardando}
                 alCambiar={(valor) => { guardar(cambiarInterruptor(actuales, clave, valor)); }} />
             ))}
-            <FilaAjuste titulo="Convertir por adelantado" descripcion="Cuántos bloques de audio prepara el PC por delante de donde escuchas."
-              derecha={(
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <BotonIcono icono="remove" variante="tonal" etiqueta="Convertir menos bloques por adelantado"
-                    deshabilitado={guardando || actuales.adelanto <= adelantoMinimo} alPulsar={() => { guardar(cambiarAdelanto(actuales, -1)); }} />
-                  <Texto accessibilityLiveRegion="polite" accessibilityLabel={`${actuales.adelanto.toString()} bloques por adelantado`}
-                    style={{ minWidth: 36, textAlign: "center", fontWeight: "700" }}>{actuales.adelanto.toString()}</Texto>
-                  <BotonIcono icono="add" variante="tonal" etiqueta="Convertir más bloques por adelantado"
-                    deshabilitado={guardando || actuales.adelanto >= adelantoMaximo} alPulsar={() => { guardar(cambiarAdelanto(actuales, 1)); }} />
-                </View>
-              )} />
           </>
         )}
       </Tarjeta>
