@@ -47,10 +47,10 @@ Proyecto de portafolio: debe poder demostrarse en un celular real, sin pagar ser
 
 ## Riesgos abiertos
 
-1. **Voz:** Qwen3-TTS en CPU tarda unas 5 veces la duración del audio. Un capítulo de 30 minutos son unas 2,5 horas de PC. Por eso se narra por capítulos, por adelantado.
+1. **Voz:** Qwen3-TTS en CPU (bf16) tarda unas 6 veces la duración del audio. Un capítulo de 30 minutos son unas 3 horas de PC. Por eso se narra por capítulos, por adelantado.
 2. **Audio en segundo plano:** puede exigir una compilación propia con servicio en primer plano. Se confirma en la spec del reproductor.
 3. **Conexión:** celular y PC deben estar en la misma red para vincular y para generar. La descarga queda guardada en el celular.
-4. **Limpieza:** los libros con diseños complejos pueden salir imperfectos. Por eso existe la revisión del texto.
+4. **Limpieza:** los libros con diseños complejos pueden salir imperfectos. Por eso las reglas de limpieza se amplían con cada libro probado.
 5. **Tráfico sin cifrar:** celular y PC hablan por HTTP en la red local. El servidor rechaza con 403 toda petición que no venga de una dirección local, pero quien comparta tu Wi-Fi podría leer el tráfico. Se acepta para un proyecto personal; usa una red de confianza.
 
 ## Módulos y orden

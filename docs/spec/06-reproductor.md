@@ -12,7 +12,7 @@ Reproducir el audio de un libro, parte tras parte, con una barra tipo YouTube qu
 4. **Barra de progreso:** representa todo el libro legible. Muestra un corte visible entre una parte y la siguiente. Cada tramo se dibuja según su estado: reproducido, listo, en generación o aún sin generar. La duración de los bloques sin generar es una estimación y se marca como tal. Tocar o arrastrar la barra salta a ese punto.
 5. Saltar a un punto cuyo bloque no está `listo` pone el reproductor en "generando": muestra el tiempo estimado, avisa al servidor del nuevo punto de escucha y empieza a reproducir en cuanto el bloque está disponible y descargado.
 6. Al terminar un bloque, sigue con el siguiente. Si el siguiente no está listo, espera en "generando" y reanuda solo cuando lo esté.
-7. El texto se muestra por párrafos y se resalta el párrafo que suena, con desplazamiento automático. Tocar un párrafo salta a su inicio. El párrafo activo sale de las duraciones por párrafo del bloque.
+7. El texto se muestra por párrafos y se resalta el párrafo que suena, con desplazamiento automático. Si el usuario desplaza la lista a mano, esta vuelve sola al párrafo activo tras 6 segundos sin tocarla. Tocar un párrafo salta a su inicio. El párrafo activo sale de las duraciones por párrafo del bloque.
 8. El audio sigue con la pantalla bloqueada y con la app en segundo plano. La notificación muestra libro, parte y controles.
 9. Una llamada u otra app que pida el audio lo pausa, y no se reanuda sola. Desconectar los auriculares lo pausa.
 10. El texto se muestra siempre como texto plano, nunca HTML.

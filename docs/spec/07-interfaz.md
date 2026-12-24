@@ -6,7 +6,7 @@ Definir la navegación, las pantallas y los temas, con una interfaz sencilla pen
 
 ## Reglas de negocio
 
-1. Hay un menú lateral (hamburguesa, a la izquierda) con: Biblioteca, Perfil, Ajustes y Añadir libro.
+1. Hay un menú lateral (hamburguesa, a la izquierda) con: perfil, Biblioteca, Ajustes y Salir (desvincula el teléfono, con confirmación). Añadir libro es un botón en la cabecera de la Biblioteca.
 2. Hay tema claro y oscuro, que por defecto sigue al sistema.
 3. La interfaz está en español. Cada pantalla muestra estados de carga, vacío y error con un mensaje que explique qué hacer.
 4. Contraste mínimo AA, zonas táctiles de al menos 48 dp y etiqueta accesible en todo control.
@@ -31,11 +31,13 @@ Definir la navegación, las pantallas y los temas, con una interfaz sencilla pen
 
 ### Reproductor
 - Portada, título, parte actual, barra tipo YouTube con cortes y tramos sin generar, controles, velocidad y contador de apagado.
-- Texto por párrafos con el activo resaltado.
+- Texto por párrafos con el activo resaltado. Si el usuario mueve la lista a mano, vuelve sola al párrafo que suena tras 6 segundos sin tocarla.
+- Iconos para descargar el audio y elegir la canción de fondo; la ventana flotante de opciones del libro incluye "Descargar audio".
 
 ### Ajustes
 - Conexión: dirección del servidor, código de vinculación y estado.
-- Lectura: un interruptor por cada tipo de parte (prefacio, prólogo, introducción, notas, agradecimientos y otros); el contenido principal no tiene interruptor. Selector "Convertir por adelantado" con botones − y + (0 a 10) que indica cuántos bloques se generan por delante.
+- Lectura: un interruptor por cada tipo de parte (prefacio, prólogo, introducción, notas, agradecimientos y otros); el contenido principal no tiene interruptor.
+- Volumen de la lectura (60 % por defecto) y de la música de fondo (20 %), globales y relativos al volumen del sistema.
 - Voz, tema y espacio ocupado por las descargas.
 
 ## Criterios de aceptación
@@ -46,7 +48,7 @@ Definir la navegación, las pantallas y los temas, con una interfaz sencilla pen
 4. Dado un libro con avance, entonces aparece en "Escuchando ahora".
 5. Dado un favorito marcado, entonces aparece en "Favoritos".
 6. Dado el interruptor de prólogo activado en Ajustes, entonces el prólogo aparece como parte del libro en el reproductor.
-7. Dado el selector de adelanto, cuando se pulsa +, entonces sube en uno hasta 10 y se guarda en el servidor.
+7. Dado el control de volumen de la música en Ajustes, cuando se cambia, entonces afecta a todos los libros.
 8. Dado un PDF rechazado, entonces se muestra el motivo.
 9. Dado el tema oscuro, entonces todas las pantallas lo respetan.
 10. Dado un lector de pantalla, entonces todos los botones tienen nombre.

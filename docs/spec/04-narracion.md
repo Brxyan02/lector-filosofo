@@ -8,13 +8,13 @@ Generar en el PC, por adelantado y por bloques, el audio de las partes del libro
 
 - **Parte:** un capítulo del texto limpio, con un tipo: `contenido`, `prefacio`, `prologo`, `introduccion`, `nota`, `agradecimientos` u `otro`.
 - **Parte legible:** una parte de tipo `contenido` (siempre) o de otro tipo cuyo interruptor global esté activo.
-- **Bloque:** unidad de generación, de unos 10 minutos de audio (hasta 9000 caracteres), formada por párrafos consecutivos de una sola parte. Un párrafo nunca se parte entre bloques.
+- **Bloque:** unidad de generación, de unos 10 minutos de audio (hasta 9000 caracteres por defecto, configurable con `BLOQUE_CARACTERES`), formada por párrafos consecutivos de una sola parte. Un párrafo nunca se parte entre bloques.
 - **Adelanto:** número de bloques que se generan por delante del punto de escucha.
 
 ## Reglas de negocio
 
 ### Ajustes globales de lectura
-1. El servidor guarda unos ajustes globales: leer prefacio, prólogo, introducción, notas, agradecimientos y otros (todos desactivados por defecto) y el adelanto (0 a 10, por defecto 2). El contenido principal siempre se lee.
+1. El servidor guarda unos ajustes globales: leer prefacio, prólogo, introducción, notas, agradecimientos y otros (todos desactivados por defecto) y el adelanto (0 a 10, por defecto 2); el adelanto solo se cambia desde el servidor, la app no lo muestra. El contenido principal siempre se lee.
 2. Cambiar un ajuste actualiza qué partes son legibles al instante y reevalúa la planificación. No borra audio ya generado.
 
 ### Bloques y plan de lectura
@@ -38,7 +38,7 @@ Generar en el PC, por adelantado y por bloques, el audio de las partes del libro
 ### Motor de voz
 15. El motor es Qwen3-TTS 0,6B en un proceso Python local aparte, con comunicación por líneas JSON. El texto del libro viaja como dato, nunca en una línea de comandos.
 16. La voz se define por: identificador, nombre, idioma, audio de referencia, texto de referencia y parámetros de muestreo. La voz y su referencia viven fuera del repositorio. Una voz nueva en la tabla funciona sin cambiar código.
-17. El motor necesita unos 5,5 GB de RAM libres. Si el sistema lo mata por falta de memoria, el bloque queda `fallido` con el motivo "Memoria insuficiente".
+17. El motor necesita unos 5,5 GB de RAM libres (unos 3,6 GB con `MOTOR_BF16=1`, la opción recomendada). Si el sistema lo mata por falta de memoria, el bloque queda `fallido` con el motivo "Memoria insuficiente".
 18. Un fallo del motor nunca tumba el servidor.
 
 ## Datos
