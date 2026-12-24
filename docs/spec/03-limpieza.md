@@ -53,6 +53,6 @@ Convertir el texto crudo en texto limpio dividido en capítulos y párrafos, y c
 5. Dado un libro con "Prefacio", "Agradecimientos" e "Índice", entonces los tres quedan `omitidos`.
 6. Dado un libro con "Epílogo", entonces se incluye.
 7. Dado un libro sin títulos de capítulo, entonces se divide en trozos de unos 15 000 caracteres sin cortar un párrafo.
-8. Dado un capítulo omitido, cuando el usuario lo incluye en la revisión, entonces entra en la narración.
+8. Dado un capítulo omitido, cuando el usuario activa en Ajustes el interruptor de su tipo, entonces entra en la narración.
 9. Dado un libro de 180 páginas, entonces se limpia en menos de 10 segundos.
 10. Dado un texto sin ruido, entonces la limpieza no lo modifica.

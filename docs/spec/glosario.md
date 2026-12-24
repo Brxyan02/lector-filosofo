@@ -11,7 +11,7 @@ Los nombres del código siguen estos términos.
 | Texto crudo | Texto extraído del PDF sin tratar |
 | Texto limpio | Texto sin encabezados, pies ni números de página, con renglones unidos |
 | Limpieza | Proceso que convierte texto crudo en texto limpio |
-| Revisión | Pantalla donde se ve el texto limpio antes de narrar |
+| Revisión | Pantalla donde se veía el texto limpio antes de narrar. Retirada: la limpieza es interna |
 | Voz | Configuración del narrador: identificador, idioma y estilo |
 | Narración | Audio generado a partir del texto limpio de un capítulo con una voz |
 | Trabajo de narración | Tarea del servidor que genera la narración; tiene estado y avance |
