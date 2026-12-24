@@ -24,25 +24,25 @@ La versión exacta de cada librería de Expo se confirma contra la documentació
 ## Base de datos
 
 ### Servidor: SQLite
-- Un archivo local en `servidor/datos/`, fuera del repositorio.
+- Un archivo local en la carpeta de datos (`DATOS`), fuera del repositorio.
 - Se usa el módulo SQLite que trae Node 24, sin dependencia nativa que compilar.
-- Guarda dispositivos vinculados, libros, capítulos, párrafos, voces, trabajos de narración y narraciones.
+- Guarda dispositivos vinculados, libros, capítulos, párrafos, voces, ajustes de lectura, bloques con sus párrafos, el punto de escucha y las canciones de fondo.
 - Las migraciones son archivos SQL numerados que se aplican en orden al arrancar. Cada una corre en una transacción.
 - Toda consulta es parametrizada.
 - Los PDF, los audios y las muestras de voz son archivos en disco, referenciados desde la base. Nunca van dentro de ella.
 
 ### Celular: SQLite local
-- Guarda libros, capítulos, descargas y avance, según `05-biblioteca`.
+- Guarda libros, capítulos, descargas por bloque, avance, estado de cada libro, perfil, preferencias y canciones, según `05-biblioteca` y `06-reproductor`.
 - Los audios descargados son archivos del almacenamiento privado de la app.
 - La credencial de vinculación va en el almacenamiento seguro del sistema, no en la base.
 
 ## Carpeta de datos del servidor
 
 ```
-servidor/datos/
+<DATOS>/
   base.sqlite
   libros/<id>/original.pdf
-  libros/<id>/capitulos/<n>.m4a
+  libros/<id>/bloques/<id>.m4a
   voces/<id>/referencia.wav
   musica/<id>.m4a
 ```
@@ -65,8 +65,8 @@ La biblioteca, el reproductor y la interfaz son de la app. Un contexto solo usa 
 
 ## Motor de voz
 
-- El servidor lanza un programa Python por trabajo y le habla por la entrada y salida estándar con líneas JSON. Nunca se pasa texto en la línea de comandos.
-- El programa carga el modelo una vez, recibe párrafos y devuelve la ruta del audio de cada uno.
+- El servidor lanza un programa Python local, que mantiene cargado el modelo, y le habla por la entrada y salida estándar con líneas JSON. Nunca se pasa texto en la línea de comandos.
+- El programa recibe párrafos y devuelve la ruta del audio de cada uno.
 - Un fallo del motor nunca tumba el servidor.
 
 ## API entre celular y servidor
@@ -110,5 +110,5 @@ La subida (`POST /libros`) recibe el PDF en bruto con `Content-Type: application
 3. Dada una ruta con credencial inválida, entonces responde 401 sin datos.
 4. Dado un cuerpo que incumple el esquema, entonces responde 400.
 5. Dado un error interno, entonces la respuesta no contiene rutas del disco ni trazas.
-6. Dado el motor de voz caído, entonces el servidor sigue respondiendo y el trabajo queda `fallido`.
+6. Dado el motor de voz caído, entonces el servidor sigue respondiendo y el bloque queda `fallido`.
 7. Dado el repositorio, entonces no contiene PDF, audios, muestras de voz ni la base de datos.
